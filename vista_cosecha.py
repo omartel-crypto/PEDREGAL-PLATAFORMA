@@ -2049,18 +2049,17 @@ def vista_descarte(lotes_visibles, campania=""):
         st.button("←  Volver al cuadro general", on_click=_volver, key="desc_volver")
         html(CSS_DZ + _card(f))
         filtros_lote(det)
-        t1, t2, t3 = st.tabs(["🫐  Bayas · de mayor a menor", "🍇  Racimos · de mayor a menor", "📊  Análisis completo"])
-        with t1:
-            _ranking(de_lote("desc_bayas", det), "n-bayas-por-jaba", "n-bayas-buenas", "#a07cf5", "bayas")
-        with t2:
-            _ranking(de_lote("desc_racimos", det), "racimos-por-jaba", "n-racimos-buenos", "#3ecf7a", "racimos")
-        with t3:
-            seccion(det, "Descarte")
+        seccion(det, "Descarte")
         return
     encabezado(f"Descarte de bayas y racimos · Campaña {campania}", "El Pedregal · Control de Calidad · directo al grano")
     if res.empty:
         return sin_datos()
     res = res.assign(_o=res["fin"].fillna(pd.Timestamp(0))).sort_values("_o", ascending=False)
+    with st.expander("🫐  Tabla general de BAYAS · todos los lotes con los defectos más resaltantes", expanded=False):
+        tabla_general(list(res["lote_id"]), "bayas")
+    with st.expander("🍇  Tabla general de RACIMOS · todos los lotes con los defectos más resaltantes", expanded=False):
+        tabla_general(list(res["lote_id"]), "racimos")
+    band("Por lote", "lo más importante de cada lote · Ver detalle para el análisis completo")
     html(CSS_DZ)
     for _, f in res.iterrows():
         c1, c2 = st.columns([9, 1.3], vertical_alignment="center", gap="small")
@@ -2068,3 +2067,174 @@ def vista_descarte(lotes_visibles, campania=""):
             html(_card(f))
         c2.button("Ver detalle  →", key=f"det_{f['lote_id']}", on_click=_ver_detalle, args=(f["lote_id"],),
                   use_container_width=True, type="primary")
+
+
+# ---------------------------------------------------------------- tabla general (estilo reporte Excel) de bayas / racimos
+CONF_TG = {"bayas": ("desc_bayas", "n-bayas-por-jaba", "n-bayas-buenas", "% Bayas buenas", "Bayas evaluadas", "#7b4fd6"),
+           "racimos": ("desc_racimos", "racimos-por-jaba", "n-racimos-buenos", "% Racimos buenos", "Racimos evaluados", "#1f8a4c")}
+GRUPO_HEX = {"Condición": ("#f4b6b6", "#7a1d1d"), "Calidad": ("#ffe08a", "#5c4500"), "Plagas": ("#d9c2f5", "#3d1f66")}
+N_TOP = 10
+
+
+def _datos_general(lotes, tipo):
+    clave, col_t, col_b, *_ = CONF_TG[tipo]
+    t = tabla(clave)
+    if t.empty:
+        return pd.DataFrame(), [], {}
+    filas, grupo_de = [], {}
+    for l in lotes:
+        d = t[t["lote_id"] == l]
+        r = cc.desviacion(d, col_t, grupos(), col_b) if not d.empty else None
+        if not r:
+            continue
+        var = next(iter(_CTX["props"].loc[_CTX["props"]["lote_id"] == l, "variedad"]), "")
+        fila = {"lote_id": l, "Fundo": l.split(".")[0].title(), "Variedad": _CTX["VARIEDAD_NOMBRE"].get(var, var),
+                "_color": _CTX["VARIEDAD_COLOR"].get(var, "#9a9a8c"), "Lote": f"{num_lote(l)}",
+                "Jabas": r["muestras"], "Evaluadas": r["total"], "Buenas": r.get("buenos"), "_def": {}}
+        for _, x in r["detalle"].iterrows():
+            fila["_def"][x["defecto"]] = (x["pct"], x["columna"])
+            grupo_de[x["defecto"]] = x["grupo"]
+        filas.append(fila)
+    if not filas:
+        return pd.DataFrame(), [], {}
+    df = pd.DataFrame(filas)
+    # los defectos mas resaltantes: mayor % promedio entre lotes
+    prom = pd.DataFrame([{k: v[0] for k, v in f["_def"].items()} for f in filas]).fillna(0).mean().sort_values(ascending=False)
+    top = [k for k in prom.index if prom[k] > 0][:N_TOP]
+    orden_g = {"Condición": 0, "Calidad": 1, "Plagas": 2}
+    top = sorted(top, key=lambda k: (orden_g.get(grupo_de.get(k), 9), -prom[k]))
+    for k in top:
+        df[k] = [f["_def"].get(k, (0, None))[0] for f in filas]
+    df["Otros"] = [sum(v[0] for kk, v in f["_def"].items() if kk not in top) for f in filas]
+    df = df.sort_values(["Fundo", "Variedad", "Lote"]).reset_index(drop=True)
+    # total general ponderado por lo evaluado
+    t_all = t[t["lote_id"].isin(df["lote_id"])]
+    rt = cc.desviacion(t_all, col_t, grupos(), col_b)
+    tot = {"Jabas": rt["muestras"], "Evaluadas": rt["total"], "Buenas": rt.get("buenos")}
+    dd = {x["defecto"]: x["pct"] for _, x in rt["detalle"].iterrows()}
+    for k in top:
+        tot[k] = dd.get(k, 0)
+    tot["Otros"] = sum(v for k, v in dd.items() if k not in top)
+    return df, top, {"grupo": grupo_de, "total": tot}
+
+
+def _html_general(df, top, extra, tipo):
+    _, _, _, t_buenas, t_eval, color = CONF_TG[tipo]
+    titulo = "DESCARTE DE BAYAS" if tipo == "bayas" else "DESCARTE DE RACIMOS"
+    gde = extra["grupo"]
+    mx = {k: (df[k].max() or 1) for k in top + ["Otros"]}
+
+    def celda(k, v):
+        if v is None or pd.isna(v):
+            return "<td>—</td>"
+        rgb = {"Condición": "232,38,43", "Calidad": "245,168,0", "Plagas": "155,108,240"}.get(gde.get(k), "120,120,120")
+        a = 0 if not v else 0.12 + 0.6 * v / mx[k]
+        return f"<td style='background:rgba({rgb},{a:.2f})'>{v:.1f}%</td>"
+
+    # encabezado por grupos
+    grupos_cols = []
+    for k in top:
+        g = gde.get(k, "Otros")
+        if grupos_cols and grupos_cols[-1][0] == g:
+            grupos_cols[-1][1] += 1
+        else:
+            grupos_cols.append([g, 1])
+    h1 = ("<tr><th colspan='3' class='gr0'></th><th colspan='3' class='gr0'>Evaluación</th>"
+          + "".join(f"<th colspan='{n}' style='background:{GRUPO_HEX.get(g, ('#ddd', '#222'))[0]};color:{GRUPO_HEX.get(g, ('#ddd', '#222'))[1]}'>"
+                    f"Defectos de {g.lower()}</th>" for g, n in grupos_cols)
+          + "<th class='gr0'></th></tr>")
+    h2 = ("<tr><th>Fundo</th><th>Variedad</th><th>Lote</th><th>Jabas</th>"
+          f"<th>{t_eval}</th><th class='bu'>{t_buenas}</th>"
+          + "".join(f"<th style='background:{GRUPO_HEX.get(gde.get(k), ('#eee', '#222'))[0]};color:{GRUPO_HEX.get(gde.get(k), ('#eee', '#222'))[1]}'>{escape(k)}</th>" for k in top)
+          + "<th>Otros</th></tr>")
+    # filas con fundo y variedad combinados
+    cuerpo = []
+    fn = df["Fundo"].value_counts().to_dict()
+    vn = df.groupby(["Fundo", "Variedad"]).size().to_dict()
+    vistos_f, vistos_v = set(), set()
+    for _, f in df.iterrows():
+        tds = []
+        if f["Fundo"] not in vistos_f:
+            vistos_f.add(f["Fundo"])
+            tds.append(f"<td rowspan='{fn[f['Fundo']]}' class='fu'>{escape(f['Fundo'].upper())}</td>")
+        kv = (f["Fundo"], f["Variedad"])
+        if kv not in vistos_v:
+            vistos_v.add(kv)
+            tds.append(f"<td rowspan='{vn[kv]}' class='va' style='background:{f['_color']}'>{escape(str(f['Variedad']))}</td>")
+        b = f["Buenas"]
+        tds += [f"<td class='lo'>{escape(f['Lote'])}</td>", f"<td>{int(f['Jabas']):,}</td>", f"<td>{f['Evaluadas']:,.0f}</td>",
+                f"<td class='bu'>{'—' if b is None or pd.isna(b) else f'{b:.1f}%'}</td>"]
+        tds += [celda(k, f[k]) for k in top] + [celda("Otros", f["Otros"])]
+        cuerpo.append("<tr>" + "".join(tds) + "</tr>")
+    t = extra["total"]
+    b = t["Buenas"]
+    tot = ("<tr class='tot'><td colspan='3'>Total general</td>" f"<td>{int(t['Jabas']):,}</td><td>{t['Evaluadas']:,.0f}</td>"
+           f"<td class='bu'>{'—' if b is None or pd.isna(b) else f'{b:.1f}%'}</td>"
+           + "".join(f"<td>{t[k]:.1f}%</td>" for k in top) + f"<td>{t['Otros']:.1f}%</td></tr>")
+    hoy = pd.Timestamp.now(tz="America/Lima").strftime("%d/%m/%Y %H:%M")
+    return f"""<!doctype html><html><head><meta charset='utf-8'>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+body{{margin:0;font-family:Inter,'Segoe UI',Arial,sans-serif;background:transparent}}
+.bar{{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}}
+.bar button{{font:600 14px Inter,'Segoe UI',Arial;padding:8px 14px;border-radius:10px;border:1px solid #ccc;background:#fff;color:#111;cursor:pointer}}
+.bar button.p{{background:#c8102e;color:#fff;border-color:#c8102e}}
+#hoja{{background:#fff;color:#111;border-radius:14px;padding:16px;overflow:auto}}
+#hoja:fullscreen{{padding:28px;border-radius:0}}
+.tt{{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:10px}}
+.tt h2{{margin:0;font-size:22px;font-weight:900;color:{color};letter-spacing:.02em}}
+.tt span{{font-size:12px;color:#666}}
+table{{border-collapse:collapse;font-size:13px;min-width:100%}}
+th,td{{border:1px solid #d7d7d7;padding:6px 8px;text-align:center;white-space:nowrap}}
+th{{background:#5f6268;color:#fff;font-size:12px;font-weight:700;white-space:normal;min-width:62px;line-height:1.15}}
+tr:first-child th{{font-size:13px;letter-spacing:.03em}}
+th.gr0{{background:#3f4247}}
+th.bu{{background:{color}}}td.bu{{font-weight:800;color:{color};background:{color}12}}
+td.fu{{font-weight:900;background:#eef1f6;color:#2b3440}}td.va{{font-weight:800;color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.35)}}
+td.lo{{font-weight:800}}
+tr.tot td{{font-weight:900;border-top:2px solid #111;background:#f4f4f4}}
+.ley{{font-size:11px;color:#666;margin-top:8px}}
+</style></head><body>
+<div class='bar'><button class='p' onclick='pant()'>⛶ Pantalla completa</button><button onclick='img()'>⬇ Imagen HD</button></div>
+<div id='hoja'><div class='tt'><h2>{titulo} · DEFECTOS MÁS RESALTANTES</h2><span>% sobre lo evaluado · top {len(top)} defectos · generado {hoy}</span></div>
+<table>{h1}{h2}{''.join(cuerpo)}{tot}</table>
+<div class='ley'>Color más intenso = % más alto en esa columna · Otros = suma de los demás defectos · El Pedregal · Control de Calidad</div></div>
+<script>
+async function pant(){{const e=document.getElementById('hoja');try{{if(document.fullscreenElement){{await document.exitFullscreen();return}}await e.requestFullscreen()}}catch(x){{}}}}
+async function img(){{if(!window.html2canvas)return;const e=document.getElementById('hoja');const w=e.style.overflow;e.style.overflow='visible';
+const c=await html2canvas(e,{{scale:3,backgroundColor:'#ffffff',logging:false,windowWidth:e.scrollWidth+40}});e.style.overflow=w;
+const a=document.createElement('a');a.download='{titulo.lower().replace(' ', '_')}.png';a.href=c.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove()}}
+</script></body></html>"""
+
+
+def _excel_general(df, top, extra, tipo):
+    import io
+    _, _, _, t_buenas, t_eval, _ = CONF_TG[tipo]
+    out = df[["Fundo", "Variedad", "Lote", "Jabas", "Evaluadas", "Buenas"] + top + ["Otros"]].rename(
+        columns={"Evaluadas": t_eval, "Buenas": t_buenas})
+    t = extra["total"]
+    out.loc[len(out)] = ["Total general", "", "", t["Jabas"], t["Evaluadas"], t["Buenas"]] + [t[k] for k in top] + [t["Otros"]]
+    buf = io.BytesIO()
+    with pd.ExcelWriter(buf, engine="openpyxl") as w:
+        out.to_excel(w, index=False, sheet_name=tipo.capitalize())
+        ws = w.sheets[tipo.capitalize()]
+        for i, c in enumerate(out.columns, 1):
+            ws.column_dimensions[ws.cell(1, i).column_letter].width = max(10, min(22, len(str(c)) + 2))
+            if i >= 6:
+                for r in range(2, len(out) + 2):
+                    v = ws.cell(r, i).value
+                    if isinstance(v, (int, float)):
+                        ws.cell(r, i).value = v / 100
+                        ws.cell(r, i).number_format = "0.0%"
+    return buf.getvalue()
+
+
+def tabla_general(lotes, tipo):
+    import streamlit.components.v1 as components
+    df, top, extra = _datos_general(lotes, tipo)
+    if df.empty:
+        return html("<div class='nota'>Sin evaluaciones.</div>")
+    components.html(_html_general(df, top, extra, tipo), height=min(1400, 190 + 36 * (len(df) + 1)), scrolling=True)
+    st.download_button(f"⬇  Exportar a Excel ({tipo})", _excel_general(df, top, extra, tipo),
+                       file_name=f"descarte_{tipo}_general.xlsx", key=f"xls_{tipo}",
+                       mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")

@@ -2030,197 +2030,214 @@ def _ranking(df, col_total, col_buenos, color, unidad):
     html(CSS_DZ + f"<div class='dz-rk'>{filas}</div>")
 
 
-def _ver_detalle(lote_id):
-    st.session_state["desc_det"] = lote_id
-
-
-def _volver():
-    st.session_state.pop("desc_det", None)
-
-
 def vista_descarte(lotes_visibles, campania=""):
-    """Pagina solo de descarte: cuadro general por lote y, con 'Ver detalle', el ranking de defectos del lote."""
-    res = _resumen_descarte(orden_lotes(lotes_visibles))
-    det = st.session_state.get("desc_det")
-    if det and not res.empty and det in set(res["lote_id"]):
-        f = res[res["lote_id"] == det].iloc[0]
-        encabezado(f"Descarte · Lote {num_lote(det)}", f"{f['variedad']} · cosecha {_f(f['inicio'])} al "
-                   f"{'hoy' if f['vivo'] else _f(f['fin'])} · {int(f['dias'])} días")
-        st.button("←  Volver al cuadro general", on_click=_volver, key="desc_volver")
-        html(CSS_DZ + _card(f))
-        filtros_lote(det)
-        seccion(det, "Descarte")
-        return
+    """Pagina de descarte: 1) Vista general (3 tablas: bayas tradicional, bayas nuevo, racimos)
+    2) Detalle por lote (los 3 listados en una sola vista, con fechas y cuarteles)."""
     encabezado(f"Descarte de bayas y racimos · Campaña {campania}", "El Pedregal · Control de Calidad · directo al grano")
-    if res.empty:
+    tb, tr = tabla("desc_bayas"), tabla("desc_racimos")
+    con = set(tb["lote_id"]) if not tb.empty else set()
+    con |= set(tr["lote_id"]) if not tr.empty else set()
+    lotes = [l for l in orden_lotes(lotes_visibles) if l in con]
+    if not lotes:
         return sin_datos()
-    res = res.assign(_o=res["fin"].fillna(pd.Timestamp(0))).sort_values("_o", ascending=False)
-    with st.expander("🫐  Tabla general de BAYAS · todos los lotes con los defectos más resaltantes", expanded=False):
-        tabla_general(list(res["lote_id"]), "bayas")
-    with st.expander("🍇  Tabla general de RACIMOS · todos los lotes con los defectos más resaltantes", expanded=False):
-        tabla_general(list(res["lote_id"]), "racimos")
-    band("Por lote", "lo más importante de cada lote · Ver detalle para el análisis completo")
-    html(CSS_DZ)
-    for _, f in res.iterrows():
-        c1, c2 = st.columns([9, 1.3], vertical_alignment="center", gap="small")
-        with c1:
-            html(_card(f))
-        c2.button("Ver detalle  →", key=f"det_{f['lote_id']}", on_click=_ver_detalle, args=(f["lote_id"],),
-                  use_container_width=True, type="primary")
+    var_de = {l: _CTX["VARIEDAD_NOMBRE"].get(v, v) for l, v in
+              _CTX["props"].drop_duplicates("lote_id").set_index("lote_id")["variedad"].items()}
+    vista = st.segmented_control("Vista", ["📋  Vista general", "🔎  Detalle por lote"], key="desc_vista",
+                                 default="📋  Vista general", label_visibility="collapsed") or "📋  Vista general"
+    if vista.startswith("📋"):
+        c1, c2 = st.columns(2)
+        vs = c1.multiselect("🍇 Variedad", sorted({var_de.get(l, "") for l in lotes} - {""}), key="desc_f_var",
+                            placeholder="Todas las variedades")
+        op = [l for l in lotes if not vs or var_de.get(l) in vs]
+        ls = c2.multiselect("📍 Lote", op, key="desc_f_lote", format_func=lambda l: f"L{num_lote(l)} · {var_de.get(l, '')}",
+                            placeholder="Todos los lotes")
+        sel = [l for l in op if not ls or l in ls]
+        t1, t2, t3 = st.tabs(["🫐  Bayas · método tradicional", "🫐  Bayas · método nuevo", "🍇  Racimos"])
+        with t1:
+            tabla_general(sel, "trad")
+        with t2:
+            tabla_general(sel, "nuevo")
+        with t3:
+            tabla_general(sel, "racimos")
+        return
+    if st.session_state.get("lote_desc") not in lotes:
+        st.session_state["lote_desc"] = lotes[0]
+    lote_id = st.selectbox("📍 Lote · escribe para buscar", lotes, key="lote_desc", format_func=etiqueta_lote)
+    filtros_lote(lote_id)
+    detalle_descarte(lote_id)
 
 
-# ---------------------------------------------------------------- tabla general (estilo reporte Excel) de bayas / racimos
-CONF_TG = {"bayas": ("desc_bayas", "n-bayas-por-jaba", "n-bayas-buenas", "% Bayas buenas", "Bayas evaluadas", "#7b4fd6"),
-           "racimos": ("desc_racimos", "racimos-por-jaba", "n-racimos-buenos", "% Racimos buenos", "Racimos evaluados", "#1f8a4c")}
+# ---------------------------------------------------------------- tabla general (estilo reporte Excel)
+CONF_TG = {
+    "trad": ("desc_bayas", "n-bayas-por-jaba", "n-bayas-buenas", "% Bayas buenas", "#7b4fd6",
+             "DESCARTE DE BAYAS · MÉTODO TRADICIONAL", "% sobre las bayas evaluadas en cada jaba"),
+    "nuevo": ("desc_bayas", "n-bayas-por-jaba", "n-bayas-buenas", "% Bayas buenas", "#5b2fb8",
+              "DESCARTE DE BAYAS · MÉTODO NUEVO", "% sobre las bayas por jaba del lote (bayas por racimo × racimos por jaba)"),
+    "racimos": ("desc_racimos", "racimos-por-jaba", "n-racimos-buenos", "% Racimos buenos", "#1f8a4c",
+                "DESCARTE DE RACIMOS", "% sobre los racimos evaluados en cada jaba"),
+}
 GRUPO_HEX = {"Condición": ("#f4b6b6", "#7a1d1d"), "Calidad": ("#ffe08a", "#5c4500"), "Plagas": ("#d9c2f5", "#3d1f66")}
 N_TOP = 10
 
 
-def _datos_general(lotes, tipo):
+def _calc(d, tipo, lote_id):
+    """(% buenas, detalle con defecto/grupo/pct) de un conjunto de jabas, segun el metodo."""
     clave, col_t, col_b, *_ = CONF_TG[tipo]
+    if d.empty:
+        return None
+    if tipo == "nuevo":
+        lote = lambda k: tabla(k)[tabla(k)["lote_id"] == lote_id] if not tabla(k).empty else pd.DataFrame()
+        r = cc.descarte_bayas(d, lote("peso"), lote("limpieza"), grupos())
+        if r["base"] is None or r["detalle"].empty:
+            return None
+        return {"buenas": r["buenas"][1] if r.get("buenas") else None, "detalle": r["detalle"]}
+    r = cc.desviacion(d, col_t, grupos(), col_b)
+    return {"buenas": r.get("buenos"), "detalle": r["detalle"]} if r else None
+
+
+def _datos_general(lotes, tipo):
+    clave = CONF_TG[tipo][0]
     t = tabla(clave)
     if t.empty:
         return pd.DataFrame(), [], {}
     filas, grupo_de = [], {}
     for l in lotes:
-        d = t[t["lote_id"] == l]
-        r = cc.desviacion(d, col_t, grupos(), col_b) if not d.empty else None
+        r = _calc(t[t["lote_id"] == l], tipo, l)
         if not r:
             continue
         var = next(iter(_CTX["props"].loc[_CTX["props"]["lote_id"] == l, "variedad"]), "")
         fila = {"lote_id": l, "Fundo": l.split(".")[0].title(), "Variedad": _CTX["VARIEDAD_NOMBRE"].get(var, var),
-                "_color": _CTX["VARIEDAD_COLOR"].get(var, "#9a9a8c"), "Lote": f"{num_lote(l)}",
-                "Jabas": r["muestras"], "Evaluadas": r["total"], "Buenas": r.get("buenos"), "_def": {}}
+                "_color": _CTX["VARIEDAD_COLOR"].get(var, "#9a9a8c"), "Lote": f"{num_lote(l)}", "Buenas": r["buenas"],
+                "_def": {}}
         for _, x in r["detalle"].iterrows():
-            fila["_def"][x["defecto"]] = (x["pct"], x["columna"])
+            fila["_def"][x["defecto"]] = x["pct"]
             grupo_de[x["defecto"]] = x["grupo"]
         filas.append(fila)
     if not filas:
         return pd.DataFrame(), [], {}
     df = pd.DataFrame(filas)
-    # los defectos mas resaltantes: mayor % promedio entre lotes
-    prom = pd.DataFrame([{k: v[0] for k, v in f["_def"].items()} for f in filas]).fillna(0).mean().sort_values(ascending=False)
+    prom = pd.DataFrame([f["_def"] for f in filas]).fillna(0).mean().sort_values(ascending=False)
     top = [k for k in prom.index if prom[k] > 0][:N_TOP]
     orden_g = {"Condición": 0, "Calidad": 1, "Plagas": 2}
     top = sorted(top, key=lambda k: (orden_g.get(grupo_de.get(k), 9), -prom[k]))
     for k in top:
-        df[k] = [f["_def"].get(k, (0, None))[0] for f in filas]
-    df["Otros"] = [sum(v[0] for kk, v in f["_def"].items() if kk not in top) for f in filas]
+        df[k] = [f["_def"].get(k, 0) for f in filas]
+    df["Otros"] = [sum(v for kk, v in f["_def"].items() if kk not in top) for f in filas]
     df = df.sort_values(["Fundo", "Variedad", "Lote"]).reset_index(drop=True)
-    # total general ponderado por lo evaluado
-    t_all = t[t["lote_id"].isin(df["lote_id"])]
-    rt = cc.desviacion(t_all, col_t, grupos(), col_b)
-    tot = {"Jabas": rt["muestras"], "Evaluadas": rt["total"], "Buenas": rt.get("buenos")}
-    dd = {x["defecto"]: x["pct"] for _, x in rt["detalle"].iterrows()}
-    for k in top:
-        tot[k] = dd.get(k, 0)
-    tot["Otros"] = sum(v for k, v in dd.items() if k not in top)
+    tot = {"Buenas": df["Buenas"].mean(), "Otros": df["Otros"].mean(), **{k: df[k].mean() for k in top}}
     return df, top, {"grupo": grupo_de, "total": tot}
 
 
+_JS_EXPORT = """
+async function pant(id){const e=document.getElementById(id);try{if(document.fullscreenElement){await document.exitFullscreen();return}await e.requestFullscreen()}catch(x){}}
+async function img(id,nombre){if(!window.html2canvas)return;const e=document.getElementById(id);const w=e.style.overflow;e.style.overflow='visible';
+const c=await html2canvas(e,{scale:3,backgroundColor:'#ffffff',logging:false,windowWidth:e.scrollWidth+40});e.style.overflow=w;
+const a=document.createElement('a');a.download=nombre+'.png';a.href=c.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove()}
+"""
+_CSS_HOJA = """
+body{margin:0;font-family:Inter,'Segoe UI',Arial,sans-serif;background:transparent}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.bar button,.mini button{font:600 14px Inter,'Segoe UI',Arial;padding:8px 14px;border-radius:10px;border:1px solid #ccc;background:#fff;color:#111;cursor:pointer}
+.bar button.p{background:#c8102e;color:#fff;border-color:#c8102e}
+.hoja{background:#fff;color:#111;border-radius:14px;padding:16px;overflow:auto}
+.hoja:fullscreen{padding:28px;border-radius:0}
+.tt{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.tt h2{margin:0;font-size:22px;font-weight:900;letter-spacing:.02em;display:flex;align-items:center;gap:10px}
+.tt span{font-size:12px;color:#666}
+"""
+
+
+def _ico(tipo, t=30):
+    return (SVG_RACIMO if tipo == "racimos" else SVG_BAYA).format(t=t)
+
+
 def _html_general(df, top, extra, tipo):
-    _, _, _, t_buenas, t_eval, color = CONF_TG[tipo]
-    titulo = "DESCARTE DE BAYAS" if tipo == "bayas" else "DESCARTE DE RACIMOS"
+    _, _, _, t_buenas, color, titulo, sub = CONF_TG[tipo]
     gde = extra["grupo"]
     mx = {k: (df[k].max() or 1) for k in top + ["Otros"]}
+    rgbg = {"Condición": "232,38,43", "Calidad": "245,168,0", "Plagas": "155,108,240"}
 
     def celda(k, v):
         if v is None or pd.isna(v):
             return "<td>—</td>"
-        rgb = {"Condición": "232,38,43", "Calidad": "245,168,0", "Plagas": "155,108,240"}.get(gde.get(k), "120,120,120")
         a = 0 if not v else 0.12 + 0.6 * v / mx[k]
-        return f"<td style='background:rgba({rgb},{a:.2f})'>{v:.1f}%</td>"
+        return f"<td style='background:rgba({rgbg.get(gde.get(k), '120,120,120')},{a:.2f})'>{v:.1f}%</td>"
 
-    # encabezado por grupos
-    grupos_cols = []
+    gcols = []
     for k in top:
         g = gde.get(k, "Otros")
-        if grupos_cols and grupos_cols[-1][0] == g:
-            grupos_cols[-1][1] += 1
+        if gcols and gcols[-1][0] == g:
+            gcols[-1][1] += 1
         else:
-            grupos_cols.append([g, 1])
-    h1 = ("<tr><th colspan='3' class='gr0'></th><th colspan='3' class='gr0'>Evaluación</th>"
-          + "".join(f"<th colspan='{n}' style='background:{GRUPO_HEX.get(g, ('#ddd', '#222'))[0]};color:{GRUPO_HEX.get(g, ('#ddd', '#222'))[1]}'>"
-                    f"Defectos de {g.lower()}</th>" for g, n in grupos_cols)
+            gcols.append([g, 1])
+    gh = lambda g: GRUPO_HEX.get(g, ("#ddd", "#222"))
+    h1 = ("<tr><th colspan='3' class='gr0'>Datos generales</th><th class='gr0'></th>"
+          + "".join(f"<th colspan='{n}' style='background:{gh(g)[0]};color:{gh(g)[1]}'>Defectos de {g.lower()}</th>" for g, n in gcols)
           + "<th class='gr0'></th></tr>")
-    h2 = ("<tr><th>Fundo</th><th>Variedad</th><th>Lote</th><th>Jabas</th>"
-          f"<th>{t_eval}</th><th class='bu'>{t_buenas}</th>"
-          + "".join(f"<th style='background:{GRUPO_HEX.get(gde.get(k), ('#eee', '#222'))[0]};color:{GRUPO_HEX.get(gde.get(k), ('#eee', '#222'))[1]}'>{escape(k)}</th>" for k in top)
+    h2 = ("<tr><th>Fundo</th><th>Variedad</th><th>Lote</th>"
+          f"<th class='bu'>{t_buenas}</th>"
+          + "".join(f"<th style='background:{gh(gde.get(k))[0]};color:{gh(gde.get(k))[1]}'>{escape(k)}</th>" for k in top)
           + "<th>Otros</th></tr>")
-    # filas con fundo y variedad combinados
     cuerpo = []
     fn = df["Fundo"].value_counts().to_dict()
     vn = df.groupby(["Fundo", "Variedad"]).size().to_dict()
-    vistos_f, vistos_v = set(), set()
+    vf, vv = set(), set()
     for _, f in df.iterrows():
         tds = []
-        if f["Fundo"] not in vistos_f:
-            vistos_f.add(f["Fundo"])
+        if f["Fundo"] not in vf:
+            vf.add(f["Fundo"])
             tds.append(f"<td rowspan='{fn[f['Fundo']]}' class='fu'>{escape(f['Fundo'].upper())}</td>")
         kv = (f["Fundo"], f["Variedad"])
-        if kv not in vistos_v:
-            vistos_v.add(kv)
+        if kv not in vv:
+            vv.add(kv)
             tds.append(f"<td rowspan='{vn[kv]}' class='va' style='background:{f['_color']}'>{escape(str(f['Variedad']))}</td>")
         b = f["Buenas"]
-        tds += [f"<td class='lo'>{escape(f['Lote'])}</td>", f"<td>{int(f['Jabas']):,}</td>", f"<td>{f['Evaluadas']:,.0f}</td>",
+        tds += [f"<td class='lo'>{escape(f['Lote'])}</td>",
                 f"<td class='bu'>{'—' if b is None or pd.isna(b) else f'{b:.1f}%'}</td>"]
         tds += [celda(k, f[k]) for k in top] + [celda("Otros", f["Otros"])]
         cuerpo.append("<tr>" + "".join(tds) + "</tr>")
     t = extra["total"]
     b = t["Buenas"]
-    tot = ("<tr class='tot'><td colspan='3'>Total general</td>" f"<td>{int(t['Jabas']):,}</td><td>{t['Evaluadas']:,.0f}</td>"
+    tot = ("<tr class='tot'><td colspan='3'>Promedio de lotes</td>"
            f"<td class='bu'>{'—' if b is None or pd.isna(b) else f'{b:.1f}%'}</td>"
            + "".join(f"<td>{t[k]:.1f}%</td>" for k in top) + f"<td>{t['Otros']:.1f}%</td></tr>")
     hoy = pd.Timestamp.now(tz="America/Lima").strftime("%d/%m/%Y %H:%M")
+    nombre = titulo.lower().replace(" · ", "_").replace(" ", "_")
     return f"""<!doctype html><html><head><meta charset='utf-8'>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<style>
-body{{margin:0;font-family:Inter,'Segoe UI',Arial,sans-serif;background:transparent}}
-.bar{{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}}
-.bar button{{font:600 14px Inter,'Segoe UI',Arial;padding:8px 14px;border-radius:10px;border:1px solid #ccc;background:#fff;color:#111;cursor:pointer}}
-.bar button.p{{background:#c8102e;color:#fff;border-color:#c8102e}}
-#hoja{{background:#fff;color:#111;border-radius:14px;padding:16px;overflow:auto}}
-#hoja:fullscreen{{padding:28px;border-radius:0}}
-.tt{{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:10px}}
-.tt h2{{margin:0;font-size:22px;font-weight:900;color:{color};letter-spacing:.02em}}
-.tt span{{font-size:12px;color:#666}}
-table{{border-collapse:collapse;font-size:13px;min-width:100%}}
-th,td{{border:1px solid #d7d7d7;padding:6px 8px;text-align:center;white-space:nowrap}}
-th{{background:#5f6268;color:#fff;font-size:12px;font-weight:700;white-space:normal;min-width:62px;line-height:1.15}}
-tr:first-child th{{font-size:13px;letter-spacing:.03em}}
+<style>{_CSS_HOJA}
+.tt h2{{color:{color}}}
+table{{border-collapse:collapse;font-size:14px;min-width:100%}}
+th,td{{border:1px solid #d7d7d7;padding:7px 9px;text-align:center;white-space:nowrap}}
+th{{background:#5f6268;color:#fff;font-size:12.5px;font-weight:800;white-space:normal;min-width:66px;line-height:1.15}}
 th.gr0{{background:#3f4247}}
-th.bu{{background:{color}}}td.bu{{font-weight:800;color:{color};background:{color}12}}
+th.bu{{background:{color};color:#fff}}td.bu{{font-weight:900;font-size:15px;color:{color};background:{color}14}}
 td.fu{{font-weight:900;background:#eef1f6;color:#2b3440}}td.va{{font-weight:800;color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.35)}}
-td.lo{{font-weight:800}}
+td.lo{{font-weight:900;font-size:15px}}
 tr.tot td{{font-weight:900;border-top:2px solid #111;background:#f4f4f4}}
 .ley{{font-size:11px;color:#666;margin-top:8px}}
 </style></head><body>
-<div class='bar'><button class='p' onclick='pant()'>⛶ Pantalla completa</button><button onclick='img()'>⬇ Imagen HD</button></div>
-<div id='hoja'><div class='tt'><h2>{titulo} · DEFECTOS MÁS RESALTANTES</h2><span>% sobre lo evaluado · top {len(top)} defectos · generado {hoy}</span></div>
+<div class='bar'><button class='p' onclick="pant('h')">⛶ Pantalla completa</button><button onclick="img('h','{nombre}')">⬇ Imagen HD</button></div>
+<div id='h' class='hoja'><div class='tt'><h2>{_ico(tipo, 34)}{titulo}</h2><span>{sub} · top {len(top)} defectos · {hoy}</span></div>
 <table>{h1}{h2}{''.join(cuerpo)}{tot}</table>
 <div class='ley'>Color más intenso = % más alto en esa columna · Otros = suma de los demás defectos · El Pedregal · Control de Calidad</div></div>
-<script>
-async function pant(){{const e=document.getElementById('hoja');try{{if(document.fullscreenElement){{await document.exitFullscreen();return}}await e.requestFullscreen()}}catch(x){{}}}}
-async function img(){{if(!window.html2canvas)return;const e=document.getElementById('hoja');const w=e.style.overflow;e.style.overflow='visible';
-const c=await html2canvas(e,{{scale:3,backgroundColor:'#ffffff',logging:false,windowWidth:e.scrollWidth+40}});e.style.overflow=w;
-const a=document.createElement('a');a.download='{titulo.lower().replace(' ', '_')}.png';a.href=c.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove()}}
-</script></body></html>"""
+<script>{_JS_EXPORT}</script></body></html>"""
 
 
 def _excel_general(df, top, extra, tipo):
     import io
-    _, _, _, t_buenas, t_eval, _ = CONF_TG[tipo]
-    out = df[["Fundo", "Variedad", "Lote", "Jabas", "Evaluadas", "Buenas"] + top + ["Otros"]].rename(
-        columns={"Evaluadas": t_eval, "Buenas": t_buenas})
+    t_buenas = CONF_TG[tipo][3]
+    out = df[["Fundo", "Variedad", "Lote", "Buenas"] + top + ["Otros"]].rename(columns={"Buenas": t_buenas})
     t = extra["total"]
-    out.loc[len(out)] = ["Total general", "", "", t["Jabas"], t["Evaluadas"], t["Buenas"]] + [t[k] for k in top] + [t["Otros"]]
+    out.loc[len(out)] = ["Promedio de lotes", "", "", t["Buenas"]] + [t[k] for k in top] + [t["Otros"]]
     buf = io.BytesIO()
+    hoja = {"trad": "Bayas tradicional", "nuevo": "Bayas nuevo", "racimos": "Racimos"}[tipo]
     with pd.ExcelWriter(buf, engine="openpyxl") as w:
-        out.to_excel(w, index=False, sheet_name=tipo.capitalize())
-        ws = w.sheets[tipo.capitalize()]
+        out.to_excel(w, index=False, sheet_name=hoja)
+        ws = w.sheets[hoja]
         for i, c in enumerate(out.columns, 1):
             ws.column_dimensions[ws.cell(1, i).column_letter].width = max(10, min(22, len(str(c)) + 2))
-            if i >= 6:
+            if i >= 4:
                 for r in range(2, len(out) + 2):
                     v = ws.cell(r, i).value
                     if isinstance(v, (int, float)):
@@ -2233,8 +2250,80 @@ def tabla_general(lotes, tipo):
     import streamlit.components.v1 as components
     df, top, extra = _datos_general(lotes, tipo)
     if df.empty:
-        return html("<div class='nota'>Sin evaluaciones.</div>")
-    components.html(_html_general(df, top, extra, tipo), height=min(1400, 190 + 36 * (len(df) + 1)), scrolling=True)
-    st.download_button(f"⬇  Exportar a Excel ({tipo})", _excel_general(df, top, extra, tipo),
-                       file_name=f"descarte_{tipo}_general.xlsx", key=f"xls_{tipo}",
-                       mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        if tipo == "nuevo":
+            return html("<div class='nota'>Para el método nuevo cada lote necesita peso de racimos (bayas por racimo) y "
+                        "limpieza (racimos por jaba).</div>")
+        return html("<div class='nota'>Sin evaluaciones para los filtros elegidos.</div>")
+    components.html(_html_general(df, top, extra, tipo), height=min(1500, 200 + 38 * (len(df) + 1)), scrolling=True)
+    st.download_button("⬇  Exportar a Excel", _excel_general(df, top, extra, tipo), key=f"xls_{tipo}",
+                       file_name=f"descarte_{tipo}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+# ---------------------------------------------------------------- detalle por lote (3 listados en una vista)
+def _panel(pid, tipo, titulo, sub, r, color):
+    if not r:
+        cuerpo = "<div class='vac'>Sin evaluaciones en las fechas elegidas.</div>"
+        b = None
+    else:
+        det = r["detalle"][r["detalle"]["pct"] > 0].sort_values("pct", ascending=False).reset_index(drop=True)
+        b = r["buenas"]
+        mx = det["pct"].max() if not det.empty else 1
+        rgbg = {"Condición": "#e8262b", "Calidad": "#f5a800", "Plagas": "#9b6cf0"}
+        cuerpo = "".join(
+            f"<div class='f'><span class='n'>{k + 1}</span><div><div class='d'>{escape(str(d))}<small>{str(g).lower()}</small></div>"
+            f"<div class='b'><i style='width:{p / mx * 100:.0f}%;background:{rgbg.get(g, '#888')}'></i></div></div>"
+            f"<span class='v' style='color:{rgbg.get(g, '#888')}'>{p:.2f}%</span></div>"
+            for k, (d, p, g) in enumerate(zip(det["defecto"], det["pct"], det["grupo"]))) or "<div class='vac'>Sin defectos.</div>"
+    bb = "—" if b is None or pd.isna(b) else f"{b:.1f}%"
+    return (f"<div class='pn' id='{pid}'><div class='ph' style='background:{color}'>{_ico(tipo, 34)}<div><b>{titulo}</b>"
+            f"<small>{sub}</small></div><div class='mini'><button onclick=\"pant('{pid}')\" title='Pantalla completa'>⛶</button>"
+            f"<button onclick=\"img('{pid}','{pid}')\" title='Imagen HD'>⬇</button></div></div>"
+            f"<div class='kp'><span>{'Racimos buenos' if tipo == 'racimos' else 'Bayas buenas'}</span><b style='color:{color}'>{bb}</b></div>"
+            f"<div class='ls'>{cuerpo}</div></div>")
+
+
+def detalle_descarte(lote_id):
+    import streamlit.components.v1 as components
+    co = _cosecha_lote(lote_id)
+    dias_, cus = filtro_actual(lote_id)
+    quien = " · ".join([texto_dias(dias_), ("cuarteles " + ", ".join(c.split(".")[-1] for c in cus)) if cus else "todos los cuarteles"])
+    b = de_lote("desc_bayas", lote_id)
+    r = de_lote("desc_racimos", lote_id)
+    panes = [("p1", "trad", "Bayas · método tradicional", "sobre bayas evaluadas", _calc(b, "trad", lote_id), "#7b4fd6"),
+             ("p2", "nuevo", "Bayas · método nuevo", "sobre bayas por jaba del lote", _calc(b, "nuevo", lote_id), "#5b2fb8"),
+             ("p3", "racimos", "Descarte de racimos", "sobre racimos evaluados", _calc(r, "racimos", lote_id), "#1f8a4c")]
+    filas = max([len(p[4]["detalle"][p[4]["detalle"]["pct"] > 0]) if p[4] else 1 for p in panes] + [1])
+    var = next(iter(_CTX["props"].loc[_CTX["props"]["lote_id"] == lote_id, "variedad"]), "")
+    cos = (f"cosecha {_f(co['inicio'])} al {'hoy' if co['vivo'] else _f(co['fin'])} · {co['dias']} días"
+           + (f" · DDC {int(co['ddc_ini'])} → {int(co['ddc_fin'])}" if co["ddc_ini"] is not None else "")) if co["inicio"] is not None else ""
+    h = f"""<!doctype html><html><head><meta charset='utf-8'>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>{_CSS_HOJA}
+.cab{{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:12px}}
+.cab b{{font-size:26px;font-weight:900}}.cab span{{display:block;font-size:13px;color:#555}}
+.g3{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}}
+@media(max-width:820px){{.g3{{grid-template-columns:1fr}}}}
+.pn{{background:#fff;border:1px solid #e2e2e2;border-radius:14px;overflow:hidden;min-width:0}}
+.pn:fullscreen{{overflow:auto;border-radius:0}}
+.ph{{display:flex;align-items:center;gap:10px;color:#fff;padding:12px 14px}}
+.ph b{{display:block;font-size:16px;font-weight:900}}.ph small{{display:block;font-size:11.5px;opacity:.9}}
+.ph svg{{background:#fff;border-radius:10px;padding:3px;flex:0 0 auto}}
+.mini{{margin-left:auto;display:flex;gap:6px}}.mini button{{padding:5px 9px;font-size:14px}}
+.kp{{display:flex;justify-content:space-between;align-items:baseline;padding:12px 16px;border-bottom:1px solid #eee}}
+.kp span{{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#666}}.kp b{{font-size:30px;font-weight:900}}
+.ls{{padding:4px 16px 10px}}
+.f{{display:grid;grid-template-columns:1.8em minmax(0,1fr) 4.8em;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #f0f0f0}}
+.f:last-child{{border-bottom:0}}.n{{font-weight:900;color:#aaa;text-align:center}}
+.d{{font-weight:700;font-size:14px;color:#111}}.d small{{display:block;font-weight:500;color:#888;font-size:11px}}
+.v{{font-weight:900;font-size:15px;text-align:right;white-space:nowrap}}
+.b{{height:7px;border-radius:4px;background:#f0f0f0;margin-top:4px;overflow:hidden}}.b i{{display:block;height:100%;border-radius:4px}}
+.vac{{color:#999;padding:14px 0;font-size:13px}}
+</style></head><body>
+<div class='bar'><button class='p' onclick="pant('todo')">⛶ Pantalla completa (todo)</button><button onclick="img('todo','descarte_lote_{num_lote(lote_id)}')">⬇ Imagen HD (todo)</button></div>
+<div id='todo' class='hoja'><div class='cab'><div><b>Lote {num_lote(lote_id)} · {escape(_CTX['VARIEDAD_NOMBRE'].get(var, var))}</b>
+<span>{escape(cos)}</span></div><span>{escape(quien)}</span></div>
+<div class='g3'>{''.join(_panel(*p) for p in panes)}</div></div>
+<script>{_JS_EXPORT}</script></body></html>"""
+    components.html(h, height=min(2600, 330 + 44 * filas), scrolling=True)
+    with st.expander("📊  Análisis completo del lote (por día, cuadre de muestras)"):
+        seccion(lote_id, "Descarte")

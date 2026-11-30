@@ -2065,9 +2065,12 @@ def vista_descarte(lotes_visibles, campania=""):
             tabla_general(sel, "racimos")
         return
     if st.session_state.get("lote_desc") not in lotes:
-        st.session_state["lote_desc"] = lotes[0]
-    lote_id = st.selectbox("📍 Lote · toca aquí y escribe el número para buscar", lotes, key="lote_desc",
-                           format_func=etiqueta_lote)
+        st.session_state["lote_desc"] = st.session_state.get("_ult_desc") if st.session_state.get("_ult_desc") in lotes else lotes[0]
+    st.selectbox("🔎 Buscar lote", lotes, index=None, key="buscar_desc", on_change=_buscar_desc,
+                 placeholder="Escribe aquí el número del lote, por ejemplo 37", format_func=etiqueta_lote)
+    lote_id = st.pills("📍 O toca un lote", lotes, key="lote_desc", selection_mode="single",
+                       format_func=lambda l: f"L{num_lote(l)} · {var_de.get(l, '')}") or st.session_state.get("_ult_desc", lotes[0])
+    st.session_state["_ult_desc"] = lote_id
     filtros_lote(lote_id)
     detalle_descarte(lote_id)
 
@@ -2078,7 +2081,9 @@ CSS_NAV_DESC = """<style>
 .st-key-desc_vista [data-testid="stButtonGroup"]{width:100%}
 .st-key-desc_vista button{flex:1 1 0;min-height:56px;font-size:1.1rem!important;font-weight:800!important;border-radius:14px!important;
   border:2px solid rgba(200,16,46,.55)!important}
-.st-key-desc_vista button p{font-size:1.1rem!important;font-weight:800!important}
+.st-key-desc_vista button p{font-size:1.1rem!important;font-weight:800!important;white-space:nowrap!important;
+  overflow:visible!important;text-overflow:clip!important}
+.st-key-desc_vista button div,.st-key-desc_vista button span{max-width:none!important;overflow:visible!important;text-overflow:clip!important}
 .st-key-desc_vista button[kind$="Active"],.st-key-desc_vista button[aria-checked="true"],.st-key-desc_vista button[aria-pressed="true"]{
   background:#c8102e!important;color:#fff!important;border-color:#c8102e!important;box-shadow:0 6px 18px rgba(200,16,46,.35)}
 /* pestañas como botones */
@@ -2092,15 +2097,27 @@ CSS_NAV_DESC = """<style>
 [data-testid="stTabs"] button[role="tab"][aria-selected="true"] p{color:#fff!important}
 [data-testid="stTabs"] button[role="tab"]:hover{border-color:#a07cf5!important}
 /* buscador de lote resaltado */
-.st-key-lote_desc [data-testid="stWidgetLabel"] p,.st-key-desc_f_var [data-testid="stWidgetLabel"] p,
+.st-key-buscar_desc [data-testid="stWidgetLabel"] p,.st-key-lote_desc [data-testid="stWidgetLabel"] p,.st-key-desc_f_var [data-testid="stWidgetLabel"] p,
 .st-key-desc_f_lote [data-testid="stWidgetLabel"] p{font-size:1rem!important;font-weight:800!important;opacity:1!important}
-.st-key-lote_desc [data-baseweb="select"]>div,.st-key-lote_desc .react-aria-ComboBox>[role=group],
+.st-key-buscar_desc [data-baseweb="select"]>div,.st-key-buscar_desc .react-aria-ComboBox>[role=group],
 .st-key-desc_f_var [data-baseweb="select"]>div,.st-key-desc_f_lote [data-baseweb="select"]>div{
   border:2px solid #ffb547!important;border-radius:12px!important;min-height:52px}
-.st-key-lote_desc input,.st-key-lote_desc [data-baseweb="select"] div{font-size:1.05rem!important;font-weight:700}
+.st-key-buscar_desc input{font-size:1.05rem!important;font-weight:700}
+.st-key-lote_desc button{min-height:40px;font-weight:700!important;border-radius:10px!important}
+.st-key-lote_desc button[aria-checked="true"],.st-key-lote_desc button[kind$="Active"]{background:#ffb547!important;color:#111!important;
+  border-color:#ffb547!important}
+.st-key-lote_desc button[aria-checked="true"] p,.st-key-lote_desc button[kind$="Active"] p{color:#111!important;font-weight:900!important}
 @media(max-width:640px){.st-key-desc_vista button{min-height:50px}.st-key-desc_vista button p{font-size:.95rem!important}
  [data-testid="stTabs"] button[role="tab"]{flex:1 1 100%}}
 </style>"""
+
+
+def _buscar_desc():
+    v = st.session_state.get("buscar_desc")
+    if v:
+        st.session_state["lote_desc"] = v
+        st.session_state["_ult_desc"] = v
+    st.session_state["buscar_desc"] = None          # el buscador queda vacio para escribir otro
 
 
 # ---------------------------------------------------------------- tabla general (estilo reporte Excel)

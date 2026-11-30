@@ -86,7 +86,8 @@ ROJO = "#d71920"      # rojo Pedregal
 AZUL = "#7aa2ff"      # azul de % Brotacion (claro para el fondo oscuro)
 GRIS = "#a89c97"
 
-st.set_page_config(page_title="El Pedregal", page_icon="🍇", layout="wide")
+SOLO = (os.environ.get("PEDREGAL_SOLO") or str(st.query_params.get("app", ""))).lower()   # app aparte (app_descarte.py) o ?app=descarte
+st.set_page_config(page_title="Descarte · El Pedregal" if SOLO == "descarte" else "El Pedregal", page_icon="🍇", layout="wide")
 
 
 @st.cache_resource(show_spinner="Trayendo los datos más recientes…")
@@ -483,7 +484,7 @@ with st.sidebar:
         + "".join(f"<circle cx='{x}' cy='{y}' r='6'/>" for x, y in [(13, 17), (24, 16), (35, 17), (18, 27), (30, 27), (12, 37),
                                                                    (24, 37), (36, 37), (18, 47), (30, 47), (24, 55)])
         + "</g></svg></div><div class='menu-t'>¿Qué quieres ver?</div>", unsafe_allow_html=True)
-    for v, (icono, desc) in VISTAS.items():
+    for v, (icono, desc) in ({} if SOLO == "descarte" else VISTAS).items():
         st.button(f"{icono}  {v}", key=f"nav_{v}", on_click=ir_vista, args=(v,), use_container_width=True,
                   type="primary" if v == modo else "secondary", help=desc)
     st.markdown("<div class='menu-sep'></div>", unsafe_allow_html=True)
@@ -547,6 +548,9 @@ if len(MAE):
     campania = vig["campania"].mode().iloc[0] if vig["campania"].notna().any() else str(int(MAE["anio"].max()))
 else:
     campania = str(pd.Timestamp.today().year)
+if SOLO == "descarte":
+    vc.vista_descarte(vista["lote_id"], campania)
+    st.stop()
 if modo == "Admin":
     vc.admin(vista["lote_id"])
     st.stop()

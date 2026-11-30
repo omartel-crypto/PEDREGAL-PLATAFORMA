@@ -72,11 +72,9 @@ def leer(lote_ids, carpeta=CARPETA):
             por_num.setdefault(int(m.group(1)), []).append(l)
     num = d["lote"].astype(str).str.extract(r"(\d+)")[0]
     d["lote_id"] = [por_num[int(n)][0] if pd.notna(n) and len(por_num.get(int(n), [])) == 1 else None for n in num]
-    # codigos "AZ" (fruta de dos lotes juntos): vienen repetidos, una fila por cada lote -> se reparte mitad y mitad
+    # codigos "AZ" (fruta de dos lotes juntos): el Excel YA viene repartido 50/50 por lote
+    # (por eso hay cajas con .5) -> NO se vuelve a dividir, solo se marca como mixto
     mixto = d.get("lote_cod", pd.Series("", index=d.index)).astype(str).str.contains("AZ", case=False)
-    for c in ("cajas_eq", "cajas", "kg"):
-        if c in d:
-            d.loc[mixto, c] = d.loc[mixto, c] * 0.5
     d["mixto"] = mixto
     return d
 

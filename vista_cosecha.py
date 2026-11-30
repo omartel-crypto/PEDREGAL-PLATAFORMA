@@ -1193,6 +1193,12 @@ def barra(lote_id):
     """Pestanas de evaluacion + filtros del lote. Devuelve la seccion elegida."""
     # fila 1: evaluaciones a lo ancho · fila 2: fecha y cuarteles (los cuarteles bajan de linea si son muchos)
     sec = st.segmented_control("Evaluación", SECCIONES, key="sec_cos") or "Limpieza"
+    filtros_lote(lote_id)
+    return sec
+
+
+def filtros_lote(lote_id):
+    """Fila de filtros del lote: fechas (popover) y cuarteles."""
     c2, c3 = st.columns([1, 3.2], gap="large", vertical_alignment="top")
     k = f"dias_cos_{lote_id}"
     dias_ = sorted(dias_lote(lote_id))
@@ -1217,7 +1223,6 @@ def barra(lote_id):
     cus = sorted(_CTX["props"].loc[_CTX["props"]["lote_id"] == lote_id, "cuartel_id"])
     c3.pills("Cuarteles · sin marcar = todos", cus, selection_mode="multi", key=f"cu_cos_{lote_id}",
              format_func=lambda c: f"Ct {c.split('.')[-1]}")
-    return sec
 
 
 # ---------------------------------------------------------------- secciones
@@ -1877,3 +1882,57 @@ def vista_categoria(df):
         return
     band("Categoría por día", "distribución de racimos de cada día")
     barras_100(items, {"Cat 1": VERDE, "Cat 1.5": AMBAR, "Cat 2": ROJO_V, "Descarte": "#5a5250"})
+
+
+# ---------------------------------------------------------------- link aparte: solo descarte (?app=descarte)
+def _resumen_descarte(lotes):
+    """Una fila por lote: muestras y % de bayas / racimos (metodo tradicional y nuevo)."""
+    filas = []
+    tb, tr = tabla("desc_bayas"), tabla("desc_racimos")
+    for l in lotes:
+        b = tb[tb["lote_id"] == l] if not tb.empty else pd.DataFrame()
+        r = tr[tr["lote_id"] == l] if not tr.empty else pd.DataFrame()
+        if b.empty and r.empty:
+            continue
+        rb = cc.desviacion(b, "n-bayas-por-jaba", grupos(), "n-bayas-buenas") if not b.empty else None
+        rr = cc.desviacion(r, "racimos-por-jaba", grupos(), "n-racimos-buenos") if not r.empty else None
+        nuevo = None
+        if not b.empty:
+            lote = lambda k: tabla(k)[tabla(k)["lote_id"] == l] if not tabla(k).empty else pd.DataFrame()
+            n = cc.descarte_bayas(b, lote("peso"), lote("limpieza"), grupos())
+            if n["base"] is not None and not n["detalle"].empty:
+                nuevo = n["detalle"]["pct"].sum()
+        fs = pd.concat([x["_fecha"] for x in (b, r) if not x.empty and "_fecha" in x])
+        filas.append({"lote_id": l, "Lote": f"L{num_lote(l)}",
+                      "Variedad": _CTX["VARIEDAD_NOMBRE"].get(next(iter(_CTX["props"].loc[_CTX["props"]["lote_id"] == l, "variedad"]), ""), ""),
+                      "Último día": fs.max(),
+                      "Jabas bayas": len(b), "Bayas · defectos % (tradicional)": rb["desviacion"] if rb else None,
+                      "Bayas · defectos % (nuevo)": nuevo,
+                      "Jabas racimos": len(r), "Racimos · defectos %": rr["desviacion"] if rr else None})
+    return pd.DataFrame(filas)
+
+
+def vista_descarte(lotes_visibles, campania=""):
+    """Pagina solo de descarte de bayas y racimos, con sus dos metodos."""
+    encabezado(f"Descarte de bayas y racimos · Campaña {campania}",
+               "El Pedregal · Control de Calidad · método nuevo y tradicional")
+    res = _resumen_descarte(orden_lotes(lotes_visibles))
+    if res.empty:
+        return sin_datos()
+    tiles([("Lotes con descarte", f"{len(res)}", "con al menos una jaba evaluada", "#fff", "tacho"),
+           ("Jabas de bayas", f"{int(res['Jabas bayas'].sum()):,}", "muestras de descarte de bayas", "#fff", "bayas"),
+           ("Jabas de racimos", f"{int(res['Jabas racimos'].sum()):,}", "muestras de descarte de racimos", "#fff", "racimo"),
+           ("Último registro", f"{pd.Timestamp(res['Último día'].max()):%d/%m}", "día más reciente", AMBAR, "calendario")])
+    band("Resumen por lote", "% de defectos sobre lo evaluado · elige un lote abajo para ver el detalle")
+    vista = res.drop(columns=["lote_id"]).sort_values("Último día", ascending=False)
+    st.dataframe(vista, hide_index=True, use_container_width=True,
+                 column_config={"Último día": st.column_config.DateColumn(format="DD/MM"),
+                                "Bayas · defectos % (tradicional)": st.column_config.NumberColumn(format="%.2f%%"),
+                                "Bayas · defectos % (nuevo)": st.column_config.NumberColumn(format="%.2f%%"),
+                                "Racimos · defectos %": st.column_config.NumberColumn(format="%.2f%%")})
+    lotes = list(res.sort_values("Último día", ascending=False)["lote_id"])
+    if st.session_state.get("lote_desc") not in lotes:
+        st.session_state["lote_desc"] = lotes[0]
+    lote_id = st.selectbox("Lote · escribe para buscar", lotes, key="lote_desc", format_func=etiqueta_lote)
+    filtros_lote(lote_id)
+    seccion(lote_id, "Descarte")

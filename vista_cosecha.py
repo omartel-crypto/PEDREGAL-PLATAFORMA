@@ -2095,7 +2095,8 @@ def _calc(d, tipo, lote_id):
     return {"buenas": r.get("buenos"), "detalle": r["detalle"]} if r else None
 
 
-def _datos_general(lotes, tipo):
+def _datos_general(lotes, tipo, top_fijo=None):
+    """top_fijo: columnas y orden ya elegidos (el metodo nuevo usa las del tradicional para comparar a la vista)."""
     clave = CONF_TG[tipo][0]
     t = tabla(clave)
     if t.empty:
@@ -2117,9 +2118,12 @@ def _datos_general(lotes, tipo):
         return pd.DataFrame(), [], {}
     df = pd.DataFrame(filas)
     prom = pd.DataFrame([f["_def"] for f in filas]).fillna(0).mean().sort_values(ascending=False)
-    top = [k for k in prom.index if prom[k] > 0][:N_TOP]
-    orden_g = {"Condición": 0, "Calidad": 1, "Plagas": 2}
-    top = sorted(top, key=lambda k: (orden_g.get(grupo_de.get(k), 9), -prom[k]))
+    if top_fijo is not None:
+        top = list(top_fijo)
+    else:
+        top = [k for k in prom.index if prom[k] > 0][:N_TOP]
+        orden_g = {"Condición": 0, "Calidad": 1, "Plagas": 2}
+        top = sorted(top, key=lambda k: (orden_g.get(grupo_de.get(k), 9), -prom[k]))
     for k in top:
         df[k] = [f["_def"].get(k, 0) for f in filas]
     df["Otros"] = [sum(v for kk, v in f["_def"].items() if kk not in top) for f in filas]
@@ -2145,6 +2149,16 @@ body{margin:0;font-family:Inter,'Segoe UI',Arial,sans-serif;background:transpare
 .tt h2{margin:0;font-size:22px;font-weight:900;letter-spacing:.02em;display:flex;align-items:center;gap:10px}
 .tt span{font-size:12px;color:#666}
 """
+
+
+def _tinta(hexc):
+    """Negro sobre colores claros (amarillo, verde claro) y blanco sobre oscuros."""
+    try:
+        h = str(hexc).lstrip("#")
+        r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
+        return "#111" if (0.299 * r + 0.587 * g + 0.114 * b) > 150 else "#fff"
+    except Exception:
+        return "#fff"
 
 
 def _ico(tipo, t=30):
@@ -2190,7 +2204,8 @@ def _html_general(df, top, extra, tipo):
         kv = (f["Fundo"], f["Variedad"])
         if kv not in vv:
             vv.add(kv)
-            tds.append(f"<td rowspan='{vn[kv]}' class='va' style='background:{f['_color']}'>{escape(str(f['Variedad']))}</td>")
+            tds.append(f"<td rowspan='{vn[kv]}' class='va' style='background:{f['_color']};color:{_tinta(f['_color'])};"
+                       f"text-shadow:none'>{escape(str(f['Variedad']))}</td>")
         b = f["Buenas"]
         tds += [f"<td class='lo'>{escape(f['Lote'])}</td>",
                 f"<td class='bu'>{'—' if b is None or pd.isna(b) else f'{b:.1f}%'}</td>"]
@@ -2248,7 +2263,13 @@ def _excel_general(df, top, extra, tipo):
 
 def tabla_general(lotes, tipo):
     import streamlit.components.v1 as components
-    df, top, extra = _datos_general(lotes, tipo)
+    top_fijo = None
+    if tipo == "nuevo":                    # mismas columnas y mismo orden que el tradicional, para comparar
+        _, top_fijo, ex_t = _datos_general(lotes, "trad")
+        top_fijo = top_fijo or None
+    df, top, extra = _datos_general(lotes, tipo, top_fijo)
+    if tipo == "nuevo" and top_fijo and not df.empty:
+        extra["grupo"] = {**ex_t["grupo"], **extra["grupo"]}
     if df.empty:
         if tipo == "nuevo":
             return html("<div class='nota'>Para el método nuevo cada lote necesita peso de racimos (bayas por racimo) y "
@@ -2260,13 +2281,18 @@ def tabla_general(lotes, tipo):
 
 
 # ---------------------------------------------------------------- detalle por lote (3 listados en una vista)
-def _panel(pid, tipo, titulo, sub, r, color):
+def _panel(pid, tipo, titulo, sub, r, color, orden=None):
     if not r:
         cuerpo = "<div class='vac'>Sin evaluaciones en las fechas elegidas.</div>"
         b = None
     else:
         det = r["detalle"][r["detalle"]["pct"] > 0].sort_values("pct", ascending=False).reset_index(drop=True)
+        if orden:                          # mismo orden que el metodo tradicional; lo que no esta alli va al final
+            pos = {k: i for i, k in enumerate(orden)}
+            det = det.assign(_o=det["defecto"].map(lambda k: pos.get(k, 999))).sort_values(["_o", "pct"], ascending=[True, False]).reset_index(drop=True)
         b = r["buenas"]
+        resto = det.iloc[N_TOP:]
+        det = det.head(N_TOP)
         mx = det["pct"].max() if not det.empty else 1
         rgbg = {"Condición": "#e8262b", "Calidad": "#f5a800", "Plagas": "#9b6cf0"}
         cuerpo = "".join(
@@ -2274,6 +2300,10 @@ def _panel(pid, tipo, titulo, sub, r, color):
             f"<div class='b'><i style='width:{p / mx * 100:.0f}%;background:{rgbg.get(g, '#888')}'></i></div></div>"
             f"<span class='v' style='color:{rgbg.get(g, '#888')}'>{p:.2f}%</span></div>"
             for k, (d, p, g) in enumerate(zip(det["defecto"], det["pct"], det["grupo"]))) or "<div class='vac'>Sin defectos.</div>"
+        if len(resto):
+            cuerpo += (f"<div class='f otros'><span class='n'>+</span><div><div class='d'>Otros {len(resto)} defectos"
+                       f"<small>{escape(', '.join(map(str, resto['defecto'].head(4))))}{'…' if len(resto) > 4 else ''}</small></div></div>"
+                       f"<span class='v' style='color:#666'>{resto['pct'].sum():.2f}%</span></div>")
     bb = "—" if b is None or pd.isna(b) else f"{b:.1f}%"
     return (f"<div class='pn' id='{pid}'><div class='ph' style='background:{color}'>{_ico(tipo, 34)}<div><b>{titulo}</b>"
             f"<small>{sub}</small></div><div class='mini'><button onclick=\"pant('{pid}')\" title='Pantalla completa'>⛶</button>"
@@ -2292,7 +2322,9 @@ def detalle_descarte(lote_id):
     panes = [("p1", "trad", "Bayas · método tradicional", "sobre bayas evaluadas", _calc(b, "trad", lote_id), "#7b4fd6"),
              ("p2", "nuevo", "Bayas · método nuevo", "sobre bayas por jaba del lote", _calc(b, "nuevo", lote_id), "#5b2fb8"),
              ("p3", "racimos", "Descarte de racimos", "sobre racimos evaluados", _calc(r, "racimos", lote_id), "#1f8a4c")]
-    filas = max([len(p[4]["detalle"][p[4]["detalle"]["pct"] > 0]) if p[4] else 1 for p in panes] + [1])
+    filas = min(N_TOP + 1, max([len(p[4]["detalle"][p[4]["detalle"]["pct"] > 0]) if p[4] else 1 for p in panes] + [1]))
+    rt = panes[0][4]
+    orden_t = list(rt["detalle"][rt["detalle"]["pct"] > 0].sort_values("pct", ascending=False)["defecto"]) if rt else None
     var = next(iter(_CTX["props"].loc[_CTX["props"]["lote_id"] == lote_id, "variedad"]), "")
     cos = (f"cosecha {_f(co['inicio'])} al {'hoy' if co['vivo'] else _f(co['fin'])} · {co['dias']} días"
            + (f" · DDC {int(co['ddc_ini'])} → {int(co['ddc_fin'])}" if co["ddc_ini"] is not None else "")) if co["inicio"] is not None else ""
@@ -2318,11 +2350,12 @@ def detalle_descarte(lote_id):
 .v{{font-weight:900;font-size:15px;text-align:right;white-space:nowrap}}
 .b{{height:7px;border-radius:4px;background:#f0f0f0;margin-top:4px;overflow:hidden}}.b i{{display:block;height:100%;border-radius:4px}}
 .vac{{color:#999;padding:14px 0;font-size:13px}}
+.f.otros{{background:#fafafa;border-radius:8px;padding:8px 4px}}
 </style></head><body>
 <div class='bar'><button class='p' onclick="pant('todo')">⛶ Pantalla completa (todo)</button><button onclick="img('todo','descarte_lote_{num_lote(lote_id)}')">⬇ Imagen HD (todo)</button></div>
 <div id='todo' class='hoja'><div class='cab'><div><b>Lote {num_lote(lote_id)} · {escape(_CTX['VARIEDAD_NOMBRE'].get(var, var))}</b>
 <span>{escape(cos)}</span></div><span>{escape(quien)}</span></div>
-<div class='g3'>{''.join(_panel(*p) for p in panes)}</div></div>
+<div class='g3'>{''.join(_panel(*p, orden=orden_t if p[1] == "nuevo" else None) for p in panes)}</div></div>
 <script>{_JS_EXPORT}</script></body></html>"""
     components.html(h, height=min(2600, 330 + 44 * filas), scrolling=True)
     with st.expander("📊  Análisis completo del lote (por día, cuadre de muestras)"):

@@ -177,9 +177,9 @@ if st.session_state.get("vista_app") not in ("Packing", "Cosecha", "Directorio",
 st.session_state.setdefault("sec_cos", "Limpieza")
 
 VARIEDAD_COLOR = {
-    "TIMPSON": "#5b8c3a", "ALLISON": "#c2456a", "AUTUMN_CRISP": "#d9b230",
-    "COTTON_CANDY": "#7fb3d5", "CANDY_HEARTS": "#e08bb4", "RED_GLOBE": "#9c2f2f",
-    "SUGRA_54": "#3f9a8f", "APPLAUSE": "#8e5cc2", "SABLE_SEEDLESS": "#3d3f6b",
+    "TIMPSON": "#00B050", "ALLISON": "#C00000", "AUTUMN_CRISP": "#92D050",
+    "COTTON_CANDY": "#FFFF00", "CANDY_HEARTS": "#FF00FF", "RED_GLOBE": "#EA0001",
+    "SUGRA_54": "#3f9a8f", "APPLAUSE": "#92D050", "SABLE_SEEDLESS": "#0D0D0D",
     "JACK_S_SALUTE": "#e07b39", "MAGENTA": "#c2185b", "K2_G5": "#6d8b9e",
     "VARIEDADES_NUEVAS": "#b0a48a", "": "#9a9a8c",
 }

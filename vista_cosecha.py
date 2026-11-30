@@ -2042,6 +2042,8 @@ def vista_descarte(lotes_visibles, campania=""):
         return sin_datos()
     var_de = {l: _CTX["VARIEDAD_NOMBRE"].get(v, v) for l, v in
               _CTX["props"].drop_duplicates("lote_id").set_index("lote_id")["variedad"].items()}
+    html(CSS_NAV_DESC)
+    html("<div class='nav-ayuda'>👇 Elige qué quieres ver</div>")
     vista = st.segmented_control("Vista", ["📋  Vista general", "🔎  Detalle por lote"], key="desc_vista",
                                  default="📋  Vista general", label_visibility="collapsed") or "📋  Vista general"
     if vista.startswith("📋"):
@@ -2052,7 +2054,9 @@ def vista_descarte(lotes_visibles, campania=""):
         ls = c2.multiselect("📍 Lote", op, key="desc_f_lote", format_func=lambda l: f"L{num_lote(l)} · {var_de.get(l, '')}",
                             placeholder="Todos los lotes")
         sel = [l for l in op if not ls or l in ls]
-        t1, t2, t3 = st.tabs(["🫐  Bayas · método tradicional", "🫐  Bayas · método nuevo", "🍇  Racimos"])
+        html("<div class='nav-ayuda'>👇 Toca una pestaña para cambiar de tabla</div>")
+        t1, t2, t3 = st.tabs(["🫐  Descarte de bayas · método tradicional", "🫐  Descarte de bayas · método nuevo",
+                              "🍇  Descarte de racimos"])
         with t1:
             tabla_general(sel, "trad")
         with t2:
@@ -2062,9 +2066,41 @@ def vista_descarte(lotes_visibles, campania=""):
         return
     if st.session_state.get("lote_desc") not in lotes:
         st.session_state["lote_desc"] = lotes[0]
-    lote_id = st.selectbox("📍 Lote · escribe para buscar", lotes, key="lote_desc", format_func=etiqueta_lote)
+    lote_id = st.selectbox("📍 Lote · toca aquí y escribe el número para buscar", lotes, key="lote_desc",
+                           format_func=etiqueta_lote)
     filtros_lote(lote_id)
     detalle_descarte(lote_id)
+
+
+CSS_NAV_DESC = """<style>
+.nav-ayuda{font-size:.8rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.75;margin:6px 0 4px}
+/* selector de vista: botones grandes */
+.st-key-desc_vista [data-testid="stButtonGroup"]{width:100%}
+.st-key-desc_vista button{flex:1 1 0;min-height:56px;font-size:1.1rem!important;font-weight:800!important;border-radius:14px!important;
+  border:2px solid rgba(200,16,46,.55)!important}
+.st-key-desc_vista button p{font-size:1.1rem!important;font-weight:800!important}
+.st-key-desc_vista button[kind$="Active"],.st-key-desc_vista button[aria-checked="true"],.st-key-desc_vista button[aria-pressed="true"]{
+  background:#c8102e!important;color:#fff!important;border-color:#c8102e!important;box-shadow:0 6px 18px rgba(200,16,46,.35)}
+/* pestañas como botones */
+[data-testid="stTabs"] [role="tablist"]{gap:10px;flex-wrap:wrap;border-bottom:0!important}
+[data-testid="stTabs"] [role="tablist"]>div[data-baseweb="tab-highlight"],[data-testid="stTabs"] [role="tablist"]>div[data-baseweb="tab-border"]{display:none}
+[data-testid="stTabs"] button[role="tab"]{border:2px solid rgba(160,124,245,.55)!important;border-radius:12px!important;padding:10px 16px!important;
+  min-height:48px;background:rgba(160,124,245,.08)!important}
+[data-testid="stTabs"] button[role="tab"] p{font-size:1rem!important;font-weight:800!important}
+[data-testid="stTabs"] button[role="tab"][aria-selected="true"]{background:#7b4fd6!important;border-color:#7b4fd6!important;
+  box-shadow:0 6px 16px rgba(123,79,214,.35)}
+[data-testid="stTabs"] button[role="tab"][aria-selected="true"] p{color:#fff!important}
+[data-testid="stTabs"] button[role="tab"]:hover{border-color:#a07cf5!important}
+/* buscador de lote resaltado */
+.st-key-lote_desc [data-testid="stWidgetLabel"] p,.st-key-desc_f_var [data-testid="stWidgetLabel"] p,
+.st-key-desc_f_lote [data-testid="stWidgetLabel"] p{font-size:1rem!important;font-weight:800!important;opacity:1!important}
+.st-key-lote_desc [data-baseweb="select"]>div,.st-key-lote_desc .react-aria-ComboBox>[role=group],
+.st-key-desc_f_var [data-baseweb="select"]>div,.st-key-desc_f_lote [data-baseweb="select"]>div{
+  border:2px solid #ffb547!important;border-radius:12px!important;min-height:52px}
+.st-key-lote_desc input,.st-key-lote_desc [data-baseweb="select"] div{font-size:1.05rem!important;font-weight:700}
+@media(max-width:640px){.st-key-desc_vista button{min-height:50px}.st-key-desc_vista button p{font-size:.95rem!important}
+ [data-testid="stTabs"] button[role="tab"]{flex:1 1 100%}}
+</style>"""
 
 
 # ---------------------------------------------------------------- tabla general (estilo reporte Excel)
@@ -2319,8 +2355,8 @@ def detalle_descarte(lote_id):
     quien = " · ".join([texto_dias(dias_), ("cuarteles " + ", ".join(c.split(".")[-1] for c in cus)) if cus else "todos los cuarteles"])
     b = de_lote("desc_bayas", lote_id)
     r = de_lote("desc_racimos", lote_id)
-    panes = [("p1", "trad", "Bayas · método tradicional", "sobre bayas evaluadas", _calc(b, "trad", lote_id), "#7b4fd6"),
-             ("p2", "nuevo", "Bayas · método nuevo", "sobre bayas por jaba del lote", _calc(b, "nuevo", lote_id), "#5b2fb8"),
+    panes = [("p1", "trad", "Descarte de bayas · método tradicional", "sobre bayas evaluadas", _calc(b, "trad", lote_id), "#7b4fd6"),
+             ("p2", "nuevo", "Descarte de bayas · método nuevo", "sobre bayas por jaba del lote", _calc(b, "nuevo", lote_id), "#5b2fb8"),
              ("p3", "racimos", "Descarte de racimos", "sobre racimos evaluados", _calc(r, "racimos", lote_id), "#1f8a4c")]
     filas = min(N_TOP + 1, max([len(p[4]["detalle"][p[4]["detalle"]["pct"] > 0]) if p[4] else 1 for p in panes] + [1]))
     rt = panes[0][4]

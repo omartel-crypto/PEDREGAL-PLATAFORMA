@@ -2033,7 +2033,7 @@ def _ranking(df, col_total, col_buenos, color, unidad):
 def vista_descarte(lotes_visibles, campania=""):
     """Pagina de descarte: 1) Vista general (3 tablas: bayas tradicional, bayas nuevo, racimos)
     2) Detalle por lote (los 3 listados en una sola vista, con fechas y cuarteles)."""
-    encabezado(f"Descarte de bayas y racimos · Campaña {campania}", "El Pedregal · Control de Calidad · directo al grano")
+    encabezado(f"Descarte de bayas y racimos · Campaña {campania}", "El Pedregal\u00a0\u00a0\u00a0·\u00a0\u00a0\u00a0Control de Calidad")
     tb, tr = tabla("desc_bayas"), tabla("desc_racimos")
     con = set(tb["lote_id"]) if not tb.empty else set()
     con |= set(tr["lote_id"]) if not tr.empty else set()

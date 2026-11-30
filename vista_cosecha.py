@@ -1902,8 +1902,24 @@ def _top(det):
     return (str(d.iloc[0]["defecto"]), float(d.iloc[0]["pct"])) if not d.empty else (None, None)
 
 
+def _cosecha_lote(lote_id):
+    """Inicio, fin y dias de cosecha del lote SOLO desde limpieza (cosecha optimizado), y DDC desde la cianamida."""
+    t = tabla("limpieza")
+    f = t.loc[t["lote_id"] == lote_id, "_fecha"].dropna() if not t.empty else pd.Series(dtype="datetime64[ns]")
+    MAE = _CTX["MAE"]
+    m = MAE[MAE["lote_id"] == lote_id] if len(MAE) else pd.DataFrame()
+    cian = m["fecha_cianamida"].dropna().min() if len(m) and "fecha_cianamida" in m else None
+    if f.empty:
+        return {"inicio": None, "fin": None, "dias": 0, "ddc_ini": None, "ddc_fin": None, "vivo": False}
+    ini, fin = f.min(), f.max()
+    hoy = t["_fecha"].max()
+    ok = cian is not None and pd.notna(cian)
+    return {"inicio": ini, "fin": fin, "dias": f.dt.date.nunique(), "vivo": (hoy - fin).days <= 2,
+            "ddc_ini": (ini - cian).days if ok else None, "ddc_fin": (fin - cian).days if ok else None}
+
+
 def _resumen_descarte(lotes):
-    """Una fila por lote: jabas, % buenas/buenos y defecto principal de bayas y de racimos."""
+    """Una fila por lote: cosecha (de limpieza), % bayas buenas y defecto principal de bayas y de racimos."""
     filas = []
     tb, tr = tabla("desc_bayas"), tabla("desc_racimos")
     for l in lotes:
@@ -1915,94 +1931,140 @@ def _resumen_descarte(lotes):
         rr = cc.desviacion(r, "racimos-por-jaba", grupos(), "n-racimos-buenos") if not r.empty else None
         tbn, tbp = _top(rb["detalle"]) if rb else (None, None)
         trn, trp = _top(rr["detalle"]) if rr else (None, None)
-        fs = [x["_fecha"].max() for x in (b, r) if not x.empty and "_fecha" in x]
         var = next(iter(_CTX["props"].loc[_CTX["props"]["lote_id"] == l, "variedad"]), "")
         filas.append({"lote_id": l, "lote": f"L{num_lote(l)}", "variedad": _CTX["VARIEDAD_NOMBRE"].get(var, var),
-                      "color": _CTX["VARIEDAD_COLOR"].get(var, "#9a9a8c"), "ultimo": max(fs) if fs else pd.NaT,
+                      "color": _CTX["VARIEDAD_COLOR"].get(var, "#9a9a8c"), **_cosecha_lote(l),
                       "jb": len(b), "pb": rb.get("buenos") if rb else None, "tbn": tbn, "tbp": tbp,
                       "jr": len(r), "pr": rr.get("buenos") if rr else None, "trn": trn, "trp": trp})
     return pd.DataFrame(filas)
 
 
 CSS_DZ = """<style>
-.dz{border:1px solid rgba(255,255,255,.10);border-radius:16px;overflow:hidden;background:rgba(255,255,255,.025)}
-.dz-h,.dz-r{display:grid;grid-template-columns:minmax(150px,1.1fr) 0.5fr 1.25fr 0.5fr 1.25fr;align-items:center}
-.dz-h{background:linear-gradient(90deg,#6b2bd1 0%,#7b4fd6 48%,#1f8a4c 52%,#2fa862 100%);color:#fff;font-weight:800;
-  letter-spacing:.06em;text-transform:uppercase;font-size:.8rem}
-.dz-h>div{padding:12px 14px;display:flex;align-items:center;gap:10px}
-.dz-h .g{font-size:1rem;letter-spacing:.08em}
-.dz-r{border-top:1px solid rgba(255,255,255,.07)}
-.dz-r:nth-child(odd){background:rgba(255,255,255,.025)}
-.dz-r>div{padding:12px 14px;min-width:0}
-.dz-l b{font-size:1.25rem;font-weight:900;display:block;line-height:1.1}
-.dz-l span{display:inline-flex;align-items:center;gap:6px;font-size:.82rem;opacity:.85}
-.dz-l span i{width:9px;height:9px;border-radius:50%;display:inline-block}
-.dz-l small{display:block;font-size:.74rem;opacity:.6;margin-top:2px}
-.dz-j{text-align:center;font-weight:700;font-size:1.05rem}.dz-j small{display:block;font-size:.7rem;opacity:.6;font-weight:500}
-.dz-p{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center}
-.dz-p .v{font-size:1.45rem;font-weight:900;white-space:nowrap}
-.dz-p .bar{height:8px;border-radius:5px;background:rgba(255,255,255,.10);overflow:hidden}
-.dz-p .bar i{display:block;height:100%;border-radius:5px}
-.dz-p .top{grid-column:1/-1;font-size:.82rem;opacity:.9;display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
-.dz-p .top b{color:#ff5a5f;font-size:.95rem}
-.dz-p .lbl{font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;opacity:.6}
-.dz-vacio{opacity:.45;font-size:.85rem}
-@media(max-width:760px){
- .dz-h{display:none}
- .dz-r{grid-template-columns:1fr 1fr;gap:0}
- .dz-l{grid-column:1/-1;border-bottom:1px dashed rgba(255,255,255,.10)}
- .dz-j{display:none}
- .dz-p::before{grid-column:1/-1;font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.75}
- .dz-p.b::before{content:attr(data-t)}.dz-p.r::before{content:attr(data-t)}
- .dz-p .v{font-size:1.25rem}
+.dz-card{display:grid;grid-template-columns:minmax(130px,.9fr) minmax(190px,1.25fr) minmax(120px,.8fr) minmax(170px,1.15fr) minmax(170px,1.15fr);
+  gap:0;border:1px solid rgba(255,255,255,.10);border-radius:16px;overflow:hidden;background:rgba(255,255,255,.03);margin:0 0 2px}
+.dz-card>div{padding:14px 16px;min-width:0;border-left:1px solid rgba(255,255,255,.06)}
+.dz-card>div:first-child{border-left:0}
+.dz-k{font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.6;margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.dz-lote b{font-size:1.7rem;font-weight:900;line-height:1;display:block}
+.dz-lote span{display:inline-flex;align-items:center;gap:6px;font-size:.85rem;margin-top:4px}
+.dz-lote span i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.dz-chip{display:inline-block;margin-top:6px;font-size:.68rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:3px 8px;border-radius:99px}
+.dz-tl{display:flex;align-items:center;gap:8px;font-weight:800;font-size:1.05rem;white-space:nowrap}
+.dz-tl em{flex:1;height:4px;border-radius:2px;background:linear-gradient(90deg,#ffb547,#ff8a2a);min-width:18px}
+.dz-sub{font-size:.78rem;opacity:.7;margin-top:6px}
+.dz-big{font-size:2rem;font-weight:900;line-height:1}
+.dz-bar{height:8px;border-radius:5px;background:rgba(255,255,255,.10);overflow:hidden;margin-top:8px}.dz-bar i{display:block;height:100%;border-radius:5px}
+.dz-top b{display:block;font-size:1.6rem;font-weight:900;color:#ff5a5f;line-height:1}
+.dz-top span{display:block;font-size:.85rem;margin-top:4px;line-height:1.25}
+.dz-nada{opacity:.45;font-size:.85rem}
+@media(max-width:900px){
+ .dz-card{grid-template-columns:1fr 1fr}
+ .dz-card>div{border-left:0;border-top:1px solid rgba(255,255,255,.06)}
+ .dz-card>div:first-child,.dz-card>div:nth-child(2){border-top:0}
+ .dz-card>div:nth-child(3){grid-column:1/-1}
+ .dz-big,.dz-top b{font-size:1.5rem}.dz-lote b{font-size:1.4rem}
 }
+.dz-rk{border:1px solid rgba(255,255,255,.10);border-radius:16px;padding:6px 16px 10px;background:rgba(255,255,255,.03)}
+.dz-rk .f{display:grid;grid-template-columns:2.2em minmax(0,1fr) 5.2em;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.dz-rk .f:last-child{border-bottom:0}
+.dz-rk .n{font-weight:900;opacity:.5;text-align:center}
+.dz-rk .d{font-weight:700;font-size:.95rem}.dz-rk .d small{display:block;font-weight:500;opacity:.6;font-size:.75rem}
+.dz-rk .v{font-weight:900;font-size:1.15rem;text-align:right;white-space:nowrap}
+.dz-rk .b{height:7px;border-radius:4px;background:rgba(255,255,255,.08);margin-top:5px;overflow:hidden}.dz-rk .b i{display:block;height:100%;border-radius:4px}
+.dz-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:2px 0 6px}
+.dz-head b{font-size:2rem;font-weight:900}
 </style>"""
 
 
-def _celda(clase, pct, jabas, top_n, top_p, color, unidad):
-    if not jabas:
-        return f"<div class='dz-p {clase}' data-t='{unidad}'><span class='dz-vacio'>Sin evaluaciones</span></div>"
-    v = "—" if pct is None or pd.isna(pct) else f"{pct:.1f}%"
-    w = 0 if pct is None or pd.isna(pct) else max(0, min(100, pct))
-    top = (f"<div class='top'><span class='lbl'>Top descarte</span> {escape(top_n)} <b>{top_p:.1f}%</b></div>"
-           if top_n else "<div class='top'><span class='lbl'>Sin defectos</span></div>")
-    return (f"<div class='dz-p {clase}' data-t='{unidad} · {jabas} jabas'><span class='v' style='color:{color}'>{v}</span>"
-            f"<div class='bar'><i style='width:{w:.0f}%;background:{color}'></i></div>{top}</div>")
+def _f(x):
+    return "—" if x is None or pd.isna(x) else pd.Timestamp(x).strftime("%d/%m")
 
 
-def tabla_descarte(res):
-    cab = (f"<div class='dz-h'><div>Lote</div><div style='justify-content:center'>Jabas</div>"
-           f"<div class='g'>{SVG_BAYA.format(t=40)} Bayas · % buenas</div><div style='justify-content:center'>Jabas</div>"
-           f"<div class='g'>{SVG_RACIMO.format(t=40)} Racimos · % buenos</div></div>")
+def _card(f):
+    vivo = f["vivo"]
+    chip = (f"<span class='dz-chip' style='background:#3a2a12;color:{AMBAR}'>En cosecha</span>" if vivo else
+            f"<span class='dz-chip' style='background:#12301f;color:{VERDE}'>Terminada</span>") if pd.notna(f["inicio"]) else ""
+    ddc = (f"DDC {int(f['ddc_ini'])} → {int(f['ddc_fin'])}" if pd.notna(f["ddc_ini"]) and pd.notna(f["ddc_fin"])
+           else "DDC sin fecha de cianamida")
+    cos = (f"<div><div class='dz-k'>{ic('calendario', 15)} Cosecha</div><div class='dz-tl'>{_f(f['inicio'])}<em></em>"
+           f"{'hoy' if vivo else _f(f['fin'])}</div><div class='dz-sub'>{int(f['dias'])} días de cosecha · {ddc}</div></div>"
+           if pd.notna(f["inicio"]) else "<div><div class='dz-k'>Cosecha</div><span class='dz-nada'>Sin limpieza registrada</span></div>")
+    pb = f["pb"]
+    bay = (f"<div><div class='dz-k'>{SVG_BAYA.format(t=18)} Bayas buenas</div><div class='dz-big' style='color:#a07cf5'>"
+           f"{pb:.1f}%</div><div class='dz-bar'><i style='width:{max(0, min(100, pb)):.0f}%;background:#a07cf5'></i></div>"
+           f"<div class='dz-sub'>{f['jb']} jabas</div></div>" if f["jb"] and pb is not None and not pd.isna(pb) else
+           f"<div><div class='dz-k'>{SVG_BAYA.format(t=18)} Bayas buenas</div><span class='dz-nada'>Sin evaluaciones</span></div>")
+
+    def top(svg, titulo, n, p, j):
+        if not j:
+            return f"<div><div class='dz-k'>{svg} {titulo}</div><span class='dz-nada'>Sin evaluaciones</span></div>"
+        if not n:
+            return f"<div><div class='dz-k'>{svg} {titulo}</div><span class='dz-nada'>Sin defectos</span></div>"
+        return (f"<div class='dz-top'><div class='dz-k'>{svg} {titulo}</div><b>{p:.1f}%</b>"
+                f"<span>{escape(n)}</span></div>")
+
+    return (f"<div class='dz-card'><div class='dz-lote'><div class='dz-k'>Lote</div><b>{escape(f['lote'])}</b>"
+            f"<span><i style='background:{f['color']}'></i>{escape(str(f['variedad']))}</span><br>{chip}</div>"
+            + cos + bay
+            + top(SVG_BAYA.format(t=18), "Top defecto bayas", f["tbn"], f["tbp"], f["jb"])
+            + top(SVG_RACIMO.format(t=18), "Top defecto racimos", f["trn"], f["trp"], f["jr"]) + "</div>")
+
+
+def _ranking(df, col_total, col_buenos, color, unidad):
+    r = cc.desviacion(df, col_total, grupos(), col_buenos) if not df.empty else None
+    if not r:
+        return html("<div class='dz-nada'>Sin evaluaciones en las fechas elegidas.</div>")
+    det = r["detalle"][r["detalle"]["pct"] > 0].reset_index(drop=True)
+    tiles([(f"{unidad.capitalize()} buenas" if unidad == "bayas" else "Racimos buenos", fmtp(r.get("buenos")),
+            "sobre lo evaluado", color, "check"),
+           ("Defectos (suma)", f"{r['desviacion']:.1f}%", f"{len(det)} defectos encontrados", ROJO_V, "alerta"),
+           ("Jabas evaluadas", f"{r['muestras']:,}", f"{r['total']:,.0f} {unidad} evaluadas", "#fff", "jaba")])
+    if det.empty:
+        return html("<div class='dz-nada'>Sin defectos registrados.</div>")
+    mx = det["pct"].max() or 1
     filas = "".join(
-        f"<div class='dz-r'><div class='dz-l'><b>{escape(f['lote'])}</b><span><i style='background:{f['color']}'></i>"
-        f"{escape(str(f['variedad']))}</span><small>último: {'—' if pd.isna(f['ultimo']) else pd.Timestamp(f['ultimo']).strftime('%d/%m')}</small></div>"
-        f"<div class='dz-j'>{f['jb']}<small>jabas</small></div>"
-        + _celda("b", f["pb"], f["jb"], f["tbn"], f["tbp"], "#a07cf5", "Bayas")
-        + f"<div class='dz-j'>{f['jr']}<small>jabas</small></div>"
-        + _celda("r", f["pr"], f["jr"], f["trn"], f["trp"], "#3ecf7a", "Racimos")
-        + "</div>" for _, f in res.iterrows())
-    html(CSS_DZ + f"<div class='dz'>{cab}{filas}</div>")
+        f"<div class='f'><span class='n'>{k + 1}</span><div><div class='d'>{escape(str(d))}<small>{str(g).lower()}</small></div>"
+        f"<div class='b'><i style='width:{p / mx * 100:.0f}%;background:linear-gradient(90deg,{color},{GC.get(g, ROJO_V)})'></i></div></div>"
+        f"<span class='v' style='color:{GC.get(g, ROJO_V)}'>{p:.2f}%</span></div>"
+        for k, (d, p, g) in enumerate(zip(det["defecto"], det["pct"], det["grupo"])))
+    html(CSS_DZ + f"<div class='dz-rk'>{filas}</div>")
+
+
+def _ver_detalle(lote_id):
+    st.session_state["desc_det"] = lote_id
+
+
+def _volver():
+    st.session_state.pop("desc_det", None)
 
 
 def vista_descarte(lotes_visibles, campania=""):
-    """Pagina solo de descarte de bayas y racimos, con sus dos metodos."""
-    encabezado(f"Descarte de bayas y racimos · Campaña {campania}",
-               "El Pedregal · Control de Calidad · método nuevo y tradicional")
+    """Pagina solo de descarte: cuadro general por lote y, con 'Ver detalle', el ranking de defectos del lote."""
     res = _resumen_descarte(orden_lotes(lotes_visibles))
+    det = st.session_state.get("desc_det")
+    if det and not res.empty and det in set(res["lote_id"]):
+        f = res[res["lote_id"] == det].iloc[0]
+        encabezado(f"Descarte · Lote {num_lote(det)}", f"{f['variedad']} · cosecha {_f(f['inicio'])} al "
+                   f"{'hoy' if f['vivo'] else _f(f['fin'])} · {int(f['dias'])} días")
+        st.button("←  Volver al cuadro general", on_click=_volver, key="desc_volver")
+        html(CSS_DZ + _card(f))
+        filtros_lote(det)
+        t1, t2, t3 = st.tabs(["🫐  Bayas · de mayor a menor", "🍇  Racimos · de mayor a menor", "📊  Análisis completo"])
+        with t1:
+            _ranking(de_lote("desc_bayas", det), "n-bayas-por-jaba", "n-bayas-buenas", "#a07cf5", "bayas")
+        with t2:
+            _ranking(de_lote("desc_racimos", det), "racimos-por-jaba", "n-racimos-buenos", "#3ecf7a", "racimos")
+        with t3:
+            seccion(det, "Descarte")
+        return
+    encabezado(f"Descarte de bayas y racimos · Campaña {campania}", "El Pedregal · Control de Calidad · directo al grano")
     if res.empty:
         return sin_datos()
-    res = res.sort_values("ultimo", ascending=False)
-    tiles([("Lotes con descarte", f"{len(res)}", "con al menos una jaba evaluada", "#fff", "tacho"),
-           ("Jabas de bayas", f"{int(res['jb'].sum()):,}", "muestras de descarte de bayas", "#a07cf5", "bayas"),
-           ("Jabas de racimos", f"{int(res['jr'].sum()):,}", "muestras de descarte de racimos", "#3ecf7a", "racimo"),
-           ("Último registro", f"{pd.Timestamp(res['ultimo'].max()):%d/%m}", "día más reciente", AMBAR, "calendario")])
-    band("Cuadro general por lote", "% de bayas buenas y racimos buenos sobre lo evaluado · y el defecto que más se descartó")
-    tabla_descarte(res)
-    band("Detalle por lote", "elige el lote, las fechas y los cuarteles")
-    lotes = list(res["lote_id"])
-    if st.session_state.get("lote_desc") not in lotes:
-        st.session_state["lote_desc"] = lotes[0]
-    lote_id = st.selectbox("Lote · escribe para buscar", lotes, key="lote_desc", format_func=etiqueta_lote)
-    filtros_lote(lote_id)
-    seccion(lote_id, "Descarte")
+    res = res.assign(_o=res["fin"].fillna(pd.Timestamp(0))).sort_values("_o", ascending=False)
+    html(CSS_DZ)
+    for _, f in res.iterrows():
+        c1, c2 = st.columns([9, 1.3], vertical_alignment="center", gap="small")
+        with c1:
+            html(_card(f))
+        c2.button("Ver detalle  →", key=f"det_{f['lote_id']}", on_click=_ver_detalle, args=(f["lote_id"],),
+                  use_container_width=True, type="primary")

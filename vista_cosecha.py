@@ -2051,7 +2051,7 @@ def vista_descarte(lotes_visibles, campania=""):
         vs = c1.multiselect("🍇 Variedad", sorted({var_de.get(l, "") for l in lotes} - {""}), key="desc_f_var",
                             placeholder="Todas las variedades")
         op = [l for l in lotes if not vs or var_de.get(l) in vs]
-        ls = c2.multiselect("📍 Lote", op, key="desc_f_lote", format_func=lambda l: f"L{num_lote(l)} · {var_de.get(l, '')}",
+        ls = c2.multiselect(":material/location_on: Lote", op, key="desc_f_lote", format_func=lambda l: f"L{num_lote(l)} · {var_de.get(l, '')}",
                             placeholder="Todos los lotes")
         sel = [l for l in op if not ls or l in ls]
         html("<div class='nav-ayuda'>👇 Toca una pestaña para cambiar de tabla</div>")
@@ -2064,14 +2064,24 @@ def vista_descarte(lotes_visibles, campania=""):
         with t3:
             tabla_general(sel, "racimos")
         return
-    if st.session_state.get("lote_desc") not in lotes:
-        st.session_state["lote_desc"] = st.session_state.get("_ult_desc") if st.session_state.get("_ult_desc") in lotes else lotes[0]
-    st.selectbox("🔎 Buscar lote", lotes, index=None, key="buscar_desc", on_change=_buscar_desc,
-                 placeholder="Escribe aquí el número del lote, por ejemplo 37", format_func=etiqueta_lote)
-    lote_id = st.pills("📍 O toca un lote", lotes, key="lote_desc", selection_mode="single",
-                       format_func=lambda l: f"L{num_lote(l)} · {var_de.get(l, '')}") or st.session_state.get("_ult_desc", lotes[0])
-    st.session_state["_ult_desc"] = lote_id
-    filtros_lote(lote_id)
+    # filtros propios de esta hoja (no se mezclan con los de la vista general)
+    c1, c2 = st.columns(2)
+    variedades = sorted({var_de.get(l, "") for l in lotes} - {""})
+    vsel = c1.selectbox("🍇 Variedad", ["Todas las variedades"] + variedades, key="desc_d_var")
+    op = [l for l in lotes if vsel == "Todas las variedades" or var_de.get(l) == vsel]
+    if st.session_state.get("desc_d_lote") not in op:
+        st.session_state["desc_d_lote"] = op[0]
+    lote_id = c2.selectbox(":material/location_on: Lote", op, key="desc_d_lote", format_func=lambda l: f"Lote {num_lote(l)} · {var_de.get(l, '')}")
+    c3, c4 = st.columns(2)
+    dias_ = sorted(dias_lote(lote_id))
+    k = f"dias_cos_{lote_id}"
+    if k in st.session_state:
+        st.session_state[k] = [x for x in (st.session_state[k] or []) if x in dias_]
+    c3.multiselect("📅 Fechas", dias_, key=k, placeholder="Toda la cosecha",
+                   format_func=lambda x: f"{x:%d/%m} {DIAS_CORTOS[x.weekday()]}")
+    cus = sorted(_CTX["props"].loc[_CTX["props"]["lote_id"] == lote_id, "cuartel_id"])
+    c4.multiselect("🧩 Cuarteles", cus, key=f"cu_cos_{lote_id}", placeholder="Todos los cuarteles",
+                   format_func=lambda c: f"Cuartel {c.split('.')[-1]}")
     detalle_descarte(lote_id)
 
 
@@ -2098,9 +2108,11 @@ CSS_NAV_DESC = """<style>
 [data-testid="stTabs"] button[role="tab"]:hover{border-color:#a07cf5!important}
 /* buscador de lote resaltado */
 .st-key-buscar_desc [data-testid="stWidgetLabel"] p,.st-key-lote_desc [data-testid="stWidgetLabel"] p,.st-key-desc_f_var [data-testid="stWidgetLabel"] p,
-.st-key-desc_f_lote [data-testid="stWidgetLabel"] p{font-size:1rem!important;font-weight:800!important;opacity:1!important}
+.st-key-desc_f_lote [data-testid="stWidgetLabel"] p,.st-key-desc_d_var [data-testid="stWidgetLabel"] p,
+.st-key-desc_d_lote [data-testid="stWidgetLabel"] p{font-size:1rem!important;font-weight:800!important;opacity:1!important}
 .st-key-buscar_desc [data-baseweb="select"]>div,.st-key-buscar_desc .react-aria-ComboBox>[role=group],
-.st-key-desc_f_var [data-baseweb="select"]>div,.st-key-desc_f_lote [data-baseweb="select"]>div{
+.st-key-desc_f_var [data-baseweb="select"]>div,.st-key-desc_f_lote [data-baseweb="select"]>div,
+.st-key-desc_d_var [data-baseweb="select"]>div,.st-key-desc_d_lote [data-baseweb="select"]>div{
   border:2px solid #ffb547!important;border-radius:12px!important;min-height:52px}
 .st-key-buscar_desc input{font-size:1.05rem!important;font-weight:700}
 .st-key-lote_desc button{min-height:40px;font-weight:700!important;border-radius:10px!important}

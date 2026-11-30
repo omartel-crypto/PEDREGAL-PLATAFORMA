@@ -88,6 +88,12 @@ GRIS = "#a89c97"
 
 SOLO = (os.environ.get("PEDREGAL_SOLO") or str(st.query_params.get("app", ""))).lower()   # app aparte (app_descarte.py) o ?app=descarte
 st.set_page_config(page_title="Descarte · El Pedregal" if SOLO == "descarte" else "El Pedregal", page_icon="🍇", layout="wide")
+# la pagina esta en espanol: que el navegador NO la traduzca (la traduccion automatica cambia "Packing" por "Embalaje"
+# y rompe las tablas editables con el error "removeChild ... no es hijo de este nodo")
+import streamlit.components.v1 as _comp
+_comp.html("<script>try{const d=window.parent.document;d.documentElement.lang='es';d.documentElement.setAttribute('translate','no');"
+           "d.documentElement.classList.add('notranslate');if(!d.querySelector('meta[name=google]')){const m=d.createElement('meta');"
+           "m.name='google';m.content='notranslate';d.head.appendChild(m);}}catch(e){}</script>", height=0)
 
 
 @st.cache_resource(show_spinner="Trayendo los datos más recientes…")

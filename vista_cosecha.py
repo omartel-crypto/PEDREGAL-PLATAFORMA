@@ -1885,8 +1885,25 @@ def vista_categoria(df):
 
 
 # ---------------------------------------------------------------- link aparte: solo descarte (?app=descarte)
+SVG_BAYA = ("<svg width='{t}' height='{t}' viewBox='0 0 32 32' aria-hidden='true'>"
+            "<circle cx='11' cy='18' r='8' fill='#7b4fd6'/><circle cx='21.5' cy='13' r='7' fill='#9b6cf0'/>"
+            "<circle cx='8.5' cy='15' r='2.2' fill='#fff' opacity='.55'/><circle cx='19.5' cy='10.5' r='1.9' fill='#fff' opacity='.55'/>"
+            "<path d='M21.5 6c.5-2 2-3 4-3' stroke='#5f9e2c' stroke-width='2' fill='none' stroke-linecap='round'/></svg>")
+SVG_RACIMO = ("<svg width='{t}' height='{t}' viewBox='0 0 32 32' aria-hidden='true'>"
+              "<path d='M16 2v5M16 4c3-2.4 6.5-2.4 9 0-2.6 1.6-6 1.6-9 0z' stroke='#5f9e2c' stroke-width='1.8' fill='#9fd45a' stroke-linejoin='round'/>"
+              "<g fill='#3ecf7a' stroke='#1f8a4c' stroke-width='.9'>"
+              + "".join(f"<circle cx='{x}' cy='{y}' r='3.6'/>" for x, y in [(10, 10), (16, 9.5), (22, 10), (13, 15.5), (19, 15.5),
+                                                                          (10, 21), (16, 21), (22, 21), (13, 26.5), (19, 26.5)])
+              + "</g><circle cx='15' cy='8.4' r='1' fill='#fff' opacity='.6'/></svg>")
+
+
+def _top(det):
+    d = det[det["pct"] > 0] if det is not None and not det.empty else pd.DataFrame()
+    return (str(d.iloc[0]["defecto"]), float(d.iloc[0]["pct"])) if not d.empty else (None, None)
+
+
 def _resumen_descarte(lotes):
-    """Una fila por lote: muestras y % de bayas / racimos (metodo tradicional y nuevo)."""
+    """Una fila por lote: jabas, % buenas/buenos y defecto principal de bayas y de racimos."""
     filas = []
     tb, tr = tabla("desc_bayas"), tabla("desc_racimos")
     for l in lotes:
@@ -1896,20 +1913,76 @@ def _resumen_descarte(lotes):
             continue
         rb = cc.desviacion(b, "n-bayas-por-jaba", grupos(), "n-bayas-buenas") if not b.empty else None
         rr = cc.desviacion(r, "racimos-por-jaba", grupos(), "n-racimos-buenos") if not r.empty else None
-        nuevo = None
-        if not b.empty:
-            lote = lambda k: tabla(k)[tabla(k)["lote_id"] == l] if not tabla(k).empty else pd.DataFrame()
-            n = cc.descarte_bayas(b, lote("peso"), lote("limpieza"), grupos())
-            if n["base"] is not None and not n["detalle"].empty:
-                nuevo = n["detalle"]["pct"].sum()
-        fs = pd.concat([x["_fecha"] for x in (b, r) if not x.empty and "_fecha" in x])
-        filas.append({"lote_id": l, "Lote": f"L{num_lote(l)}",
-                      "Variedad": _CTX["VARIEDAD_NOMBRE"].get(next(iter(_CTX["props"].loc[_CTX["props"]["lote_id"] == l, "variedad"]), ""), ""),
-                      "Último día": fs.max(),
-                      "Jabas bayas": len(b), "Bayas · defectos % (tradicional)": rb["desviacion"] if rb else None,
-                      "Bayas · defectos % (nuevo)": nuevo,
-                      "Jabas racimos": len(r), "Racimos · defectos %": rr["desviacion"] if rr else None})
+        tbn, tbp = _top(rb["detalle"]) if rb else (None, None)
+        trn, trp = _top(rr["detalle"]) if rr else (None, None)
+        fs = [x["_fecha"].max() for x in (b, r) if not x.empty and "_fecha" in x]
+        var = next(iter(_CTX["props"].loc[_CTX["props"]["lote_id"] == l, "variedad"]), "")
+        filas.append({"lote_id": l, "lote": f"L{num_lote(l)}", "variedad": _CTX["VARIEDAD_NOMBRE"].get(var, var),
+                      "color": _CTX["VARIEDAD_COLOR"].get(var, "#9a9a8c"), "ultimo": max(fs) if fs else pd.NaT,
+                      "jb": len(b), "pb": rb.get("buenos") if rb else None, "tbn": tbn, "tbp": tbp,
+                      "jr": len(r), "pr": rr.get("buenos") if rr else None, "trn": trn, "trp": trp})
     return pd.DataFrame(filas)
+
+
+CSS_DZ = """<style>
+.dz{border:1px solid rgba(255,255,255,.10);border-radius:16px;overflow:hidden;background:rgba(255,255,255,.025)}
+.dz-h,.dz-r{display:grid;grid-template-columns:minmax(150px,1.1fr) 0.5fr 1.25fr 0.5fr 1.25fr;align-items:center}
+.dz-h{background:linear-gradient(90deg,#6b2bd1 0%,#7b4fd6 48%,#1f8a4c 52%,#2fa862 100%);color:#fff;font-weight:800;
+  letter-spacing:.06em;text-transform:uppercase;font-size:.8rem}
+.dz-h>div{padding:12px 14px;display:flex;align-items:center;gap:10px}
+.dz-h .g{font-size:1rem;letter-spacing:.08em}
+.dz-r{border-top:1px solid rgba(255,255,255,.07)}
+.dz-r:nth-child(odd){background:rgba(255,255,255,.025)}
+.dz-r>div{padding:12px 14px;min-width:0}
+.dz-l b{font-size:1.25rem;font-weight:900;display:block;line-height:1.1}
+.dz-l span{display:inline-flex;align-items:center;gap:6px;font-size:.82rem;opacity:.85}
+.dz-l span i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.dz-l small{display:block;font-size:.74rem;opacity:.6;margin-top:2px}
+.dz-j{text-align:center;font-weight:700;font-size:1.05rem}.dz-j small{display:block;font-size:.7rem;opacity:.6;font-weight:500}
+.dz-p{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center}
+.dz-p .v{font-size:1.45rem;font-weight:900;white-space:nowrap}
+.dz-p .bar{height:8px;border-radius:5px;background:rgba(255,255,255,.10);overflow:hidden}
+.dz-p .bar i{display:block;height:100%;border-radius:5px}
+.dz-p .top{grid-column:1/-1;font-size:.82rem;opacity:.9;display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
+.dz-p .top b{color:#ff5a5f;font-size:.95rem}
+.dz-p .lbl{font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;opacity:.6}
+.dz-vacio{opacity:.45;font-size:.85rem}
+@media(max-width:760px){
+ .dz-h{display:none}
+ .dz-r{grid-template-columns:1fr 1fr;gap:0}
+ .dz-l{grid-column:1/-1;border-bottom:1px dashed rgba(255,255,255,.10)}
+ .dz-j{display:none}
+ .dz-p::before{grid-column:1/-1;font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.75}
+ .dz-p.b::before{content:attr(data-t)}.dz-p.r::before{content:attr(data-t)}
+ .dz-p .v{font-size:1.25rem}
+}
+</style>"""
+
+
+def _celda(clase, pct, jabas, top_n, top_p, color, unidad):
+    if not jabas:
+        return f"<div class='dz-p {clase}' data-t='{unidad}'><span class='dz-vacio'>Sin evaluaciones</span></div>"
+    v = "—" if pct is None or pd.isna(pct) else f"{pct:.1f}%"
+    w = 0 if pct is None or pd.isna(pct) else max(0, min(100, pct))
+    top = (f"<div class='top'><span class='lbl'>Top descarte</span> {escape(top_n)} <b>{top_p:.1f}%</b></div>"
+           if top_n else "<div class='top'><span class='lbl'>Sin defectos</span></div>")
+    return (f"<div class='dz-p {clase}' data-t='{unidad} · {jabas} jabas'><span class='v' style='color:{color}'>{v}</span>"
+            f"<div class='bar'><i style='width:{w:.0f}%;background:{color}'></i></div>{top}</div>")
+
+
+def tabla_descarte(res):
+    cab = (f"<div class='dz-h'><div>Lote</div><div style='justify-content:center'>Jabas</div>"
+           f"<div class='g'>{SVG_BAYA.format(t=40)} Bayas · % buenas</div><div style='justify-content:center'>Jabas</div>"
+           f"<div class='g'>{SVG_RACIMO.format(t=40)} Racimos · % buenos</div></div>")
+    filas = "".join(
+        f"<div class='dz-r'><div class='dz-l'><b>{escape(f['lote'])}</b><span><i style='background:{f['color']}'></i>"
+        f"{escape(str(f['variedad']))}</span><small>último: {'—' if pd.isna(f['ultimo']) else pd.Timestamp(f['ultimo']).strftime('%d/%m')}</small></div>"
+        f"<div class='dz-j'>{f['jb']}<small>jabas</small></div>"
+        + _celda("b", f["pb"], f["jb"], f["tbn"], f["tbp"], "#a07cf5", "Bayas")
+        + f"<div class='dz-j'>{f['jr']}<small>jabas</small></div>"
+        + _celda("r", f["pr"], f["jr"], f["trn"], f["trp"], "#3ecf7a", "Racimos")
+        + "</div>" for _, f in res.iterrows())
+    html(CSS_DZ + f"<div class='dz'>{cab}{filas}</div>")
 
 
 def vista_descarte(lotes_visibles, campania=""):
@@ -1919,18 +1992,15 @@ def vista_descarte(lotes_visibles, campania=""):
     res = _resumen_descarte(orden_lotes(lotes_visibles))
     if res.empty:
         return sin_datos()
+    res = res.sort_values("ultimo", ascending=False)
     tiles([("Lotes con descarte", f"{len(res)}", "con al menos una jaba evaluada", "#fff", "tacho"),
-           ("Jabas de bayas", f"{int(res['Jabas bayas'].sum()):,}", "muestras de descarte de bayas", "#fff", "bayas"),
-           ("Jabas de racimos", f"{int(res['Jabas racimos'].sum()):,}", "muestras de descarte de racimos", "#fff", "racimo"),
-           ("Último registro", f"{pd.Timestamp(res['Último día'].max()):%d/%m}", "día más reciente", AMBAR, "calendario")])
-    band("Resumen por lote", "% de defectos sobre lo evaluado · elige un lote abajo para ver el detalle")
-    vista = res.drop(columns=["lote_id"]).sort_values("Último día", ascending=False)
-    st.dataframe(vista, hide_index=True, use_container_width=True,
-                 column_config={"Último día": st.column_config.DateColumn(format="DD/MM"),
-                                "Bayas · defectos % (tradicional)": st.column_config.NumberColumn(format="%.2f%%"),
-                                "Bayas · defectos % (nuevo)": st.column_config.NumberColumn(format="%.2f%%"),
-                                "Racimos · defectos %": st.column_config.NumberColumn(format="%.2f%%")})
-    lotes = list(res.sort_values("Último día", ascending=False)["lote_id"])
+           ("Jabas de bayas", f"{int(res['jb'].sum()):,}", "muestras de descarte de bayas", "#a07cf5", "bayas"),
+           ("Jabas de racimos", f"{int(res['jr'].sum()):,}", "muestras de descarte de racimos", "#3ecf7a", "racimo"),
+           ("Último registro", f"{pd.Timestamp(res['ultimo'].max()):%d/%m}", "día más reciente", AMBAR, "calendario")])
+    band("Cuadro general por lote", "% de bayas buenas y racimos buenos sobre lo evaluado · y el defecto que más se descartó")
+    tabla_descarte(res)
+    band("Detalle por lote", "elige el lote, las fechas y los cuarteles")
+    lotes = list(res["lote_id"])
     if st.session_state.get("lote_desc") not in lotes:
         st.session_state["lote_desc"] = lotes[0]
     lote_id = st.selectbox("Lote · escribe para buscar", lotes, key="lote_desc", format_func=etiqueta_lote)

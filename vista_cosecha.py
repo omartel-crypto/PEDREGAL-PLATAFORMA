@@ -2372,9 +2372,9 @@ def detalle_descarte(lote_id):
     quien = " · ".join([texto_dias(dias_), ("cuarteles " + ", ".join(c.split(".")[-1] for c in cus)) if cus else "todos los cuarteles"])
     b = de_lote("desc_bayas", lote_id)
     r = de_lote("desc_racimos", lote_id)
-    panes = [("p1", "trad", "Descarte de bayas · método tradicional", "sobre bayas evaluadas", _calc(b, "trad", lote_id), "#7b4fd6"),
-             ("p2", "nuevo", "Descarte de bayas · método nuevo", "sobre bayas por jaba del lote", _calc(b, "nuevo", lote_id), "#5b2fb8"),
-             ("p3", "racimos", "Descarte de racimos", "sobre racimos evaluados", _calc(r, "racimos", lote_id), "#1f8a4c")]
+    panes = [("p1", "trad", "Descarte Bayas · Tradicional", "sobre bayas evaluadas", _calc(b, "trad", lote_id), "#7b4fd6"),
+             ("p2", "nuevo", "Descarte Bayas · Nuevo", "sobre bayas por jaba del lote", _calc(b, "nuevo", lote_id), "#5b2fb8"),
+             ("p3", "racimos", "Descarte Racimos", "sobre racimos evaluados", _calc(r, "racimos", lote_id), "#1f8a4c")]
     filas = min(N_TOP + 1, max([len(p[4]["detalle"][p[4]["detalle"]["pct"] > 0]) if p[4] else 1 for p in panes] + [1]))
     rt = panes[0][4]
     orden_t = list(rt["detalle"][rt["detalle"]["pct"] > 0].sort_values("pct", ascending=False)["defecto"]) if rt else None
@@ -2390,20 +2390,23 @@ def detalle_descarte(lote_id):
 @media(max-width:820px){{.g3{{grid-template-columns:1fr}}}}
 .pn{{background:#fff;border:1px solid #e2e2e2;border-radius:14px;overflow:hidden;min-width:0}}
 .pn:fullscreen{{overflow:auto;border-radius:0}}
-.ph{{display:flex;align-items:center;gap:10px;color:#fff;padding:12px 14px}}
-.ph b{{display:block;font-size:16px;font-weight:900}}.ph small{{display:block;font-size:11.5px;opacity:.9}}
+.ph{{display:flex;align-items:center;gap:10px;color:#fff;padding:0 14px;height:64px;box-sizing:border-box}}
+.ph>div:not(.mini){{min-width:0;flex:1}}
+.ph b,.ph small{{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+.ph b{{font-size:16px;font-weight:900}}.ph small{{font-size:11.5px;opacity:.9}}
 .ph svg{{background:#fff;border-radius:10px;padding:3px;flex:0 0 auto}}
 .mini{{margin-left:auto;display:flex;gap:6px}}.mini button{{padding:5px 9px;font-size:14px}}
-.kp{{display:flex;justify-content:space-between;align-items:baseline;padding:12px 16px;border-bottom:1px solid #eee}}
+.kp{{display:flex;justify-content:space-between;align-items:center;padding:0 16px;height:62px;box-sizing:border-box;border-bottom:1px solid #eee}}
 .kp span{{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#666}}.kp b{{font-size:30px;font-weight:900}}
 .ls{{padding:4px 16px 10px}}
-.f{{display:grid;grid-template-columns:1.8em minmax(0,1fr) 4.8em;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #f0f0f0}}
+.f{{display:grid;grid-template-columns:1.8em minmax(0,1fr) 4.8em;gap:8px;align-items:center;height:56px;box-sizing:border-box;border-bottom:1px solid #f0f0f0}}
+.d{{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}.d small{{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 .f:last-child{{border-bottom:0}}.n{{font-weight:900;color:#aaa;text-align:center}}
 .d{{font-weight:700;font-size:14px;color:#111}}.d small{{display:block;font-weight:500;color:#888;font-size:11px}}
 .v{{font-weight:900;font-size:15px;text-align:right;white-space:nowrap}}
 .b{{height:7px;border-radius:4px;background:#f0f0f0;margin-top:4px;overflow:hidden}}.b i{{display:block;height:100%;border-radius:4px}}
 .vac{{color:#999;padding:14px 0;font-size:13px}}
-.f.otros{{background:#fafafa;border-radius:8px;padding:8px 4px}}
+.f.otros{{background:#fafafa;border-radius:8px;padding:0 4px}}
 </style></head><body>
 <div class='bar'><button class='p' onclick="pant('todo')">⛶ Pantalla completa (todo)</button><button onclick="img('todo','descarte_lote_{num_lote(lote_id)}')">⬇ Imagen HD (todo)</button></div>
 <div id='todo' class='hoja'><div class='cab'><div><b>Lote {num_lote(lote_id)} · {escape(_CTX['VARIEDAD_NOMBRE'].get(var, var))}</b>

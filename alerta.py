@@ -222,11 +222,23 @@ def vista_alerta(lotes_visibles, campania="", forzar=None, estado=None):
     if forzar is not None:
         corriendo = bool(estado and estado.get("corriendo"))
         if b2.button("🔄  Traer datos de ahora", use_container_width=True, disabled=corriendo,
-                     help="Baja de Pedregal lo último que llegó (2 a 5 minutos). Luego recarga la página."):
+                     help="Baja de Pedregal lo último que llegó (2 a 5 minutos). La tabla se actualiza sola al terminar."):
             forzar()
-            st.toast("Bajando datos nuevos de Pedregal… en 2 a 5 minutos recarga la página.", icon="🔄")
+            st.session_state["al_esperando"] = True
+            st.rerun()
         if corriendo:
-            b3.caption("🔄 Bajando datos de Pedregal… recarga la página en unos minutos.")
+            st.info("🔄 Bajando los datos nuevos de Pedregal… (2 a 5 minutos). No cierres la página: la tabla se "
+                    "actualiza sola al terminar.")
+        elif st.session_state.pop("al_esperando", False) and estado:
+            if estado.get("ok"):
+                st.cache_data.clear()
+                st.success(f"✅ Datos actualizados a las {estado.get('hora', '')}.")
+                st.session_state.pop("al_fecha", None)          # vuelve a mostrar el ultimo dia (el nuevo)
+                st.rerun()
+            else:
+                st.error(f"⚠️ No se pudo traer datos nuevos: {estado.get('msg', '')}")
+    else:
+        b2.caption("🔄 Los datos se actualizan solos cada hora.")
     if dias:
         ult = max(dias)
         hh = d0.loc[d0["_fecha"].dt.date == ult, "meta-hora"].astype(str).str[:5].max() if "meta-hora" in d0 else ""
@@ -257,3 +269,7 @@ def vista_alerta(lotes_visibles, campania="", forzar=None, estado=None):
     titulo += f" - LOTE {lotes[0]}" if len(lotes) == 1 else (f" - LOTES {', '.join(lotes)}" if len(lotes) <= 4 else "")
     n = dd.groupby(["_dia", "_vard", "_lote", "_cuartel", "_asis"]).ngroups
     components.html(html_alerta(dd, titulo, oc), height=min(2600, 360 + 31 * (n + 1)), scrolling=True)
+    if forzar is not None and estado and estado.get("corriendo"):
+        import time
+        time.sleep(5)
+        st.rerun()

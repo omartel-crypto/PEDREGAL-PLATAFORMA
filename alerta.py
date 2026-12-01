@@ -208,10 +208,15 @@ def vista_alerta(lotes_visibles, campania="", forzar=None, estado=None):
     if d.empty:
         return vc.sin_datos()
     d = d[d["lote_id"].isin(set(lotes_visibles)) & d["_ok"]]
-    dias = sorted(d["_dia"].dropna().dt.date.unique())
+    dias = [x for x in sorted(d["_dia"].dropna().dt.date.unique())]
+    # opciones FIJAS (de toda la campaña): si cambiaran con cada filtro, Streamlit borra lo elegido
+    op_lote = [str(x) for x in sorted(d["_lote"].dropna().unique())]
+    op_turno = [str(x) for x in sorted(d["_turno"].dropna().unique())]
+    op_alerta = [int(x) for x in sorted(d["_alerta"].dropna().unique())]
     if "al_fecha" not in st.session_state:
         _ultimo_dia(dias)
-    st.session_state["al_fecha"] = [x for x in st.session_state.get("al_fecha", []) if x in dias]
+    elif any(x not in dias for x in st.session_state["al_fecha"]):
+        st.session_state["al_fecha"] = [x for x in st.session_state["al_fecha"] if x in dias]
     b1, b2, b3 = st.columns([1.2, 1.2, 3], vertical_alignment="bottom")
     b1.button("📅  Solo el último día", on_click=_ultimo_dia, args=(dias,), use_container_width=True, type="primary")
     if forzar is not None:
@@ -222,18 +227,25 @@ def vista_alerta(lotes_visibles, campania="", forzar=None, estado=None):
             st.toast("Bajando datos nuevos de Pedregal… en 2 a 5 minutos recarga la página.", icon="🔄")
         if corriendo:
             b3.caption("🔄 Bajando datos de Pedregal… recarga la página en unos minutos.")
-    ult = d["_fecha"].max()
-    b3.caption(f"Último registro en la base: **{ult:%d/%m %H:%M}**" if pd.notna(ult) else "")
+    ult = d["_dia"].max()
+    if pd.notna(ult):
+        hh = d.loc[d["_dia"] == ult, "meta-hora"].astype(str).str[:5].max() if "meta-hora" in d else ""
+        b3.caption(f"Última jaba registrada en Pedregal: **{ult:%d/%m} · {hh}**")
     c1, c2, c3, c4 = st.columns([1.6, 1.2, 1, 1])
     fs = c1.multiselect("📅 Fecha", dias, key="al_fecha", placeholder="Todas las fechas",
                         format_func=lambda x: f"{x:%d/%m/%Y}")
-    dd = d[d["_dia"].dt.date.isin(fs)] if fs else d
-    ls = c2.multiselect(":material/location_on: Lote", sorted(dd["_lote"].unique()), key="al_lote", placeholder="Todos")
-    dd = dd[dd["_lote"].isin(ls)] if ls else dd
-    ts = c3.multiselect("Turno", sorted(dd["_turno"].unique()), key="al_turno", placeholder="Todos")
-    dd = dd[dd["_turno"].isin(ts)] if ts else dd
-    al = c4.multiselect("# Alerta", sorted(dd["_alerta"].unique()), key="al_alerta", placeholder="Todas")
-    dd = dd[dd["_alerta"].isin(al)] if al else dd
+    ls = c2.multiselect(":material/location_on: Lote", op_lote, key="al_lote", placeholder="Todos")
+    ts = c3.multiselect("Turno", op_turno, key="al_turno", placeholder="Todos")
+    al = c4.multiselect("# Alerta", op_alerta, key="al_alerta", placeholder="Todas")
+    dd = d
+    if fs:
+        dd = dd[dd["_dia"].dt.date.isin(set(fs))]
+    if ls:
+        dd = dd[dd["_lote"].astype(str).isin(set(ls))]
+    if ts:
+        dd = dd[dd["_turno"].astype(str).isin(set(ts))]
+    if al:
+        dd = dd[dd["_alerta"].astype(int).isin(set(al))]
     oc = st.toggle("Ocultar columnas sin datos (para que no se haga extensa)", value=True, key="al_ocultar")
     if dd.empty:
         return st.info("No hay jabas con esos filtros.")

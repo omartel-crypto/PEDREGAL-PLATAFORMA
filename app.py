@@ -87,7 +87,8 @@ AZUL = "#7aa2ff"      # azul de % Brotacion (claro para el fondo oscuro)
 GRIS = "#a89c97"
 
 SOLO = (os.environ.get("PEDREGAL_SOLO") or str(st.query_params.get("app", ""))).lower()   # app aparte (app_descarte.py) o ?app=descarte
-st.set_page_config(page_title="Descarte · El Pedregal" if SOLO == "descarte" else "El Pedregal", page_icon="🍇", layout="wide")
+st.set_page_config(page_title={"descarte": "Descarte · El Pedregal", "alerta": "Alerta cosecha · El Pedregal"}.get(SOLO, "El Pedregal"),
+                   page_icon="🍇", layout="wide")
 # la pagina esta en espanol: que el navegador NO la traduzca (la traduccion automatica cambia "Packing" por "Embalaje"
 # y rompe las tablas editables con el error "removeChild ... no es hijo de este nodo")
 import streamlit.components.v1 as _comp
@@ -115,7 +116,8 @@ def _auto_estado():
     return {"corriendo": False, "ultimo": 0.0, "ok": None, "msg": ""}
 
 
-def _auto_actualizar():
+def _auto_actualizar(forzar=False):
+    """forzar=True: baja de Athena ahora mismo (boton 'Traer datos de ahora'), sin esperar la hora."""
     import subprocess
     import sys
     import threading
@@ -123,7 +125,7 @@ def _auto_actualizar():
     if os.name == "nt" or not (os.environ.get("ATHENA_KEY") and os.environ.get("ATHENA_SECRET")):
         return None
     est = _auto_estado()
-    if est["corriendo"] or time.time() - est["ultimo"] < CADA_SEG:
+    if est["corriendo"] or (not forzar and time.time() - est["ultimo"] < CADA_SEG):
         return est
 
     def trabajo():
@@ -131,7 +133,7 @@ def _auto_actualizar():
         tmp = DB + ".nuevo"
         try:
             t_rel = bajar_release()
-            if t_rel and time.time() - t_rel < 3300:
+            if not forzar and t_rel and time.time() - t_rel < 3300:
                 est["ok"], est["msg"] = True, "datos de la tarea de GitHub"
                 return                            # GitHub ya la dejo al dia: no hace falta bajar de Athena
             if os.path.exists(DB):
@@ -490,7 +492,7 @@ with st.sidebar:
         + "".join(f"<circle cx='{x}' cy='{y}' r='6'/>" for x, y in [(13, 17), (24, 16), (35, 17), (18, 27), (30, 27), (12, 37),
                                                                    (24, 37), (36, 37), (18, 47), (30, 47), (24, 55)])
         + "</g></svg></div><div class='menu-t'>¿Qué quieres ver?</div>", unsafe_allow_html=True)
-    for v, (icono, desc) in ({} if SOLO == "descarte" else VISTAS).items():
+    for v, (icono, desc) in ({} if SOLO in ("descarte", "alerta") else VISTAS).items():
         st.button(f"{icono}  {v}", key=f"nav_{v}", on_click=ir_vista, args=(v,), use_container_width=True,
                   type="primary" if v == modo else "secondary", help=desc)
     st.markdown("<div class='menu-sep'></div>", unsafe_allow_html=True)
@@ -556,6 +558,12 @@ else:
     campania = str(pd.Timestamp.today().year)
 if SOLO == "descarte":
     vc.vista_descarte(vista["lote_id"], campania)
+    st.stop()
+if SOLO == "alerta":
+    import alerta
+    _hay_claves = os.name != "nt" and bool(os.environ.get("ATHENA_KEY") and os.environ.get("ATHENA_SECRET"))
+    alerta.vista_alerta(vista["lote_id"], campania, forzar=(lambda: _auto_actualizar(True)) if _hay_claves else None,
+                        estado=_auto_estado() if _hay_claves else None)
     st.stop()
 if modo == "Admin":
     vc.admin(vista["lote_id"])

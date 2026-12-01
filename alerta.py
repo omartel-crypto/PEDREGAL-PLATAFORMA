@@ -39,9 +39,8 @@ def _num(s):
     return pd.to_numeric(s, errors="coerce").fillna(0)
 
 
-def preparar():
-    """Una fila por jaba con sus % (defecto / racimos por jaba)."""
-    d = vc.tabla("limpieza")
+def preparar(d):
+    """Una fila por jaba con sus % (defecto / racimos por jaba). Solo de las jabas que llegan (ya filtradas)."""
     if d.empty:
         return d
     d = d.copy()
@@ -115,9 +114,9 @@ def html_alerta(d, titulo, ocultar_vacias=True):
     v = lambda cls, t, extra="": f"<th class='v {cls}'{extra}><span>{t}</span></th>"
     th = ("".join(v("hb c0", t) for t in ("Fecha", "Variedad", "Lote", "Cuartel"))
           + "<th class='hb as0'>Asistente</th>"
-          + v("hb", "# Mtra.") + v("hg", "Racimos por Jaba") + v("hl", "% Higiene de Jaba") + v("hg", "Prom. Desgrane (# Bayas)")
-          + v("hl", "Máx. Desgrane (# Bayas)") + v("hl", "Mín. Desgrane (# Bayas)") + v("hr w2", "% Parámetros de Calidad")
-          + v("hc w2", "% D. Condición") + v("hk w2", "% D. Calidad") + v("hp w2", "% Plagas"))
+          + v("hb", "# Mtra.") + v("hg", "Racimos por Jaba") + v("hl", "% Mala Higiene de Jaba") + v("hg", "Prom. Desgrane (# Bayas)")
+          + v("hl", "Máx. Desgrane (# Bayas)") + v("hl", "Mín. Desgrane (# Bayas)") + v("hr", "% Parámetros de Calidad")
+          + v("hc", "% D. Condición") + v("hk", "% D. Calidad") + v("hp", "% Plagas"))
     for _, vis, color in det:
         th += "".join(v("", f"% {escape(n)}", f" style='background:{color}'") for _, n in vis)
     # cuerpo con celdas combinadas como la tabla dinamica
@@ -165,14 +164,14 @@ body{{margin:0;font-family:Calibri,'Segoe UI',Arial,sans-serif;background:transp
 #hoja:fullscreen{{border-radius:0;padding:24px}}
 .top{{display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}}
 .chip{{font-size:13px;font-weight:800;padding:8px 20px;border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.25)}}
-.top h1{{flex:1;text-align:center;margin:0;color:#e00000;font-size:28px;font-weight:800;letter-spacing:.01em;min-width:280px}}
+.top{{position:relative;min-height:44px}}.top h1{{position:absolute;left:0;right:0;top:4px;text-align:center;margin:0;pointer-events:none;color:#e00000;font-size:28px;font-weight:800;letter-spacing:.01em;min-width:280px}}
 .top small{{font-size:11px;color:#666}}
 table{{border-collapse:collapse;font-size:15px;table-layout:fixed}}
 th,td{{border:1px solid #c9c9c9;text-align:center;white-space:nowrap;overflow:hidden}}
 td{{height:30px;padding:0 6px}}
-th{{background:#d9d9d9;font-weight:700;vertical-align:bottom;height:190px;padding:0;width:62px;min-width:62px;max-width:62px;position:relative}}
-th.c0{{width:54px;min-width:54px;max-width:54px}}th.as0{{width:210px;min-width:210px;max-width:210px;font-size:15px;padding-bottom:8px}}
-th.w2{{width:84px;min-width:84px;max-width:84px}}
+th{{background:#d9d9d9;font-weight:700;vertical-align:bottom;height:175px;padding:0;width:64px;min-width:64px;max-width:64px;position:relative}}
+th.c0{{width:54px;min-width:54px;max-width:54px}}th.as0{{width:165px;min-width:165px;max-width:165px;font-size:15px;padding-bottom:8px}}
+td.as{{max-width:165px;text-overflow:ellipsis}}
 th.v span{{position:absolute;left:calc(50% + 8px);bottom:8px;transform-origin:left bottom;transform:rotate(-90deg);
   white-space:nowrap;font-style:italic;font-size:13.5px;line-height:16px}}
 th.hg{{background:#808080;color:#fff}}th.hl{{background:#d9d9d9}}th.hb{{background:#d9d9d9}}
@@ -188,10 +187,9 @@ tr.tot td{{font-weight:800;border-top:2px solid #000}}td.tg{{text-align:center}}
 <div class='bar'><button class='p' onclick='pant()'>⛶ Pantalla completa</button><button onclick='img()'>⬇ Imagen HD</button></div>
 <div id='hoja'><div class='top'><span class='chip' style='background:#ffe699'>PLAGAS</span>
 <span class='chip' style='background:#7fe3b8'>D. CONDICIÓN</span><span class='chip' style='background:#ffc7ce'>D. CALIDAD</span>
-<h1>{escape(titulo)}</h1><small>Datos de Pedregal · {hoy}</small></div>
+<h1>{escape(titulo)}</h1></div>
 <table><tr>{th}</tr>{''.join(cuerpo)}</table>
-<div class='pie'>% de cada defecto = defectos ÷ racimos por jaba de cada jaba, luego promedio · % Parámetros = Condición + Calidad + Plagas
-(rojo desde {LIM_ROJO:.0f}%) · El Pedregal · Control de Calidad</div></div>
+</div>
 <script>
 async function pant(){{const e=document.getElementById('hoja');try{{if(document.fullscreenElement){{await document.exitFullscreen();return}}await e.requestFullscreen()}}catch(x){{}}}}
 async function img(){{if(!window.html2canvas)return;const e=document.getElementById('hoja');const w=e.style.overflow;e.style.overflow='visible';
@@ -206,17 +204,17 @@ def _ultimo_dia(dias):
 
 def vista_alerta(lotes_visibles, campania="", forzar=None, estado=None):
     vc.encabezado(f"Alerta cosecha desviación · Campaña {campania}", "El Pedregal   ·   Control de Calidad")
-    d = preparar()
-    if d.empty:
+    d0 = vc.tabla("limpieza")
+    if d0.empty:
         return vc.sin_datos()
-    d = d[d["lote_id"].isin(set(lotes_visibles)) & d["_ok"]]
-    dias = [x for x in sorted(d["_dia"].dropna().dt.date.unique())]
+    d0 = d0[d0["lote_id"].isin(set(lotes_visibles))]
+    dias = sorted(d0["_fecha"].dropna().dt.date.unique())
     # opciones FIJAS (de toda la campaña): si cambiaran con cada filtro, Streamlit borra lo elegido
-    op_lote = [str(x) for x in sorted(d["_lote"].dropna().unique())]
-    op_turno = [str(x) for x in sorted(d["_turno"].dropna().unique())]
-    op_alerta = [int(x) for x in sorted(d["_alerta"].dropna().unique())]
+    op_lote = sorted({str(vc.num_lote(l)) for l in d0["lote_id"].unique()})
+    op_turno = sorted({str(x).upper() for x in d0.get("turno", pd.Series(dtype=str)).dropna().unique()})
+    op_alerta = sorted({int(x) for x in pd.to_numeric(d0.get("n-alerta"), errors="coerce").dropna().unique()})
     if "al_fecha" not in st.session_state:
-        _ultimo_dia(dias)
+        _ultimo_dia(dias)                           # por defecto SOLO el ultimo dia (rapido)
     elif any(x not in dias for x in st.session_state["al_fecha"]):
         st.session_state["al_fecha"] = [x for x in st.session_state["al_fecha"] if x in dias]
     b1, b2, b3 = st.columns([1.2, 1.2, 3], vertical_alignment="bottom")
@@ -229,9 +227,9 @@ def vista_alerta(lotes_visibles, campania="", forzar=None, estado=None):
             st.toast("Bajando datos nuevos de Pedregal… en 2 a 5 minutos recarga la página.", icon="🔄")
         if corriendo:
             b3.caption("🔄 Bajando datos de Pedregal… recarga la página en unos minutos.")
-    ult = d["_dia"].max()
-    if pd.notna(ult):
-        hh = d.loc[d["_dia"] == ult, "meta-hora"].astype(str).str[:5].max() if "meta-hora" in d else ""
+    if dias:
+        ult = max(dias)
+        hh = d0.loc[d0["_fecha"].dt.date == ult, "meta-hora"].astype(str).str[:5].max() if "meta-hora" in d0 else ""
         b3.caption(f"Última jaba registrada en Pedregal: **{ult:%d/%m} · {hh}**")
     c1, c2, c3, c4 = st.columns([1.6, 1.2, 1, 1])
     fs = c1.multiselect("📅 Fecha", dias, key="al_fecha", placeholder="Todas las fechas",
@@ -239,9 +237,9 @@ def vista_alerta(lotes_visibles, campania="", forzar=None, estado=None):
     ls = c2.multiselect(":material/location_on: Lote", op_lote, key="al_lote", placeholder="Todos")
     ts = c3.multiselect("Turno", op_turno, key="al_turno", placeholder="Todos")
     al = c4.multiselect("# Alerta", op_alerta, key="al_alerta", placeholder="Todas")
-    dd = d
-    if fs:
-        dd = dd[dd["_dia"].dt.date.isin(set(fs))]
+    dd = d0[d0["_fecha"].dt.date.isin(set(fs))] if fs else d0
+    dd = preparar(dd)                              # solo se calculan las jabas de las fechas elegidas
+    dd = dd[dd["_ok"]] if not dd.empty else dd
     if ls:
         dd = dd[dd["_lote"].astype(str).isin(set(ls))]
     if ts:

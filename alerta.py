@@ -112,15 +112,14 @@ def html_alerta(d, titulo, ocultar_vacias=True):
         return f"<td class='pa {cls}'>{_fmt(v)}</td>"
 
     # encabezado
-    th_base = "".join(f"<th class='hb v'><div>{t}</div></th>" for t in ("Fecha", "Variedad", "Lote", "Cuartel"))
-    th = (th_base + "<th class='hb'><div class='h'>Asistente</div></th>"
-          "<th class='hb v'><div># Mtra.</div></th><th class='hg v'><div>Racimos por Jaba</div></th>"
-          "<th class='hl v'><div>% Higiene de Jaba</div></th><th class='hg v'><div>Prom. Desgrane (# de Bayas)</div></th>"
-          "<th class='hl v'><div>Máx. Desgrane (# de Bayas)</div></th><th class='hl v'><div>Mín. Desgrane (# de Bayas)</div></th>"
-          "<th class='hr v'><div>% Parámetros de Calidad</div></th><th class='hc v'><div>% D. Condición</div></th>"
-          "<th class='hk v'><div>% D. Calidad</div></th><th class='hp v'><div>% Plagas</div></th>")
+    v = lambda cls, t, extra="": f"<th class='v {cls}'{extra}><span>{t}</span></th>"
+    th = ("".join(v("hb c0", t) for t in ("Fecha", "Variedad", "Lote", "Cuartel"))
+          + "<th class='hb as0'>Asistente</th>"
+          + v("hb", "# Mtra.") + v("hg", "Racimos por Jaba") + v("hl", "% Higiene de Jaba") + v("hg", "Prom. Desgrane (# Bayas)")
+          + v("hl", "Máx. Desgrane (# Bayas)") + v("hl", "Mín. Desgrane (# Bayas)") + v("hr w2", "% Parámetros de Calidad")
+          + v("hc w2", "% D. Condición") + v("hk w2", "% D. Calidad") + v("hp w2", "% Plagas"))
     for _, vis, color in det:
-        th += "".join(f"<th class='v' style='background:{color}'><div>% {escape(n)}</div></th>" for _, n in vis)
+        th += "".join(v("", f"% {escape(n)}", f" style='background:{color}'") for _, n in vis)
     # cuerpo con celdas combinadas como la tabla dinamica
     def span(nivel):
         cnt = {}
@@ -165,20 +164,23 @@ body{{margin:0;font-family:Calibri,'Segoe UI',Arial,sans-serif;background:transp
 #hoja{{background:#fff;color:#000;padding:14px 16px 12px;overflow:auto;border-radius:12px}}
 #hoja:fullscreen{{border-radius:0;padding:24px}}
 .top{{display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}}
-.chip{{font-size:11px;font-weight:700;padding:6px 18px;border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.25)}}
-.top h1{{flex:1;text-align:center;margin:0;color:#e00000;font-size:22px;font-weight:800;letter-spacing:.01em;min-width:280px}}
+.chip{{font-size:13px;font-weight:800;padding:8px 20px;border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.25)}}
+.top h1{{flex:1;text-align:center;margin:0;color:#e00000;font-size:28px;font-weight:800;letter-spacing:.01em;min-width:280px}}
 .top small{{font-size:11px;color:#666}}
-table{{border-collapse:collapse;font-size:12px}}
-th,td{{border:1px solid #c9c9c9;padding:2px 5px;text-align:center;white-space:nowrap}}
-th{{background:#d9d9d9;font-weight:700;vertical-align:bottom;padding:4px 2px;height:150px}}
-th.v div{{writing-mode:vertical-rl;transform:rotate(180deg);font-style:italic;margin:0 auto;max-height:145px;white-space:normal;line-height:1.05}}
-th .h{{padding:0 30px}}
+table{{border-collapse:collapse;font-size:15px;table-layout:fixed}}
+th,td{{border:1px solid #c9c9c9;text-align:center;white-space:nowrap;overflow:hidden}}
+td{{height:30px;padding:0 6px}}
+th{{background:#d9d9d9;font-weight:700;vertical-align:bottom;height:190px;padding:0;width:62px;min-width:62px;max-width:62px;position:relative}}
+th.c0{{width:54px;min-width:54px;max-width:54px}}th.as0{{width:210px;min-width:210px;max-width:210px;font-size:15px;padding-bottom:8px}}
+th.w2{{width:84px;min-width:84px;max-width:84px}}
+th.v span{{position:absolute;left:calc(50% + 8px);bottom:8px;transform-origin:left bottom;transform:rotate(-90deg);
+  white-space:nowrap;font-style:italic;font-size:13.5px;line-height:16px}}
 th.hg{{background:#808080;color:#fff}}th.hl{{background:#d9d9d9}}th.hb{{background:#d9d9d9}}
 th.hr{{background:#ff0000;color:#fff}}th.hc{{background:#22b573;color:#fff;outline:2px dashed #000;outline-offset:-2px}}
 th.hk{{background:#ff6680;color:#fff}}th.hp{{background:#ffd34d;color:#000}}
-td.m{{font-weight:700;background:#fff}}td.as{{font-weight:700;text-align:center;min-width:150px}}
+td.m{{font-weight:800;background:#fff;font-size:16px}}td.as{{font-weight:700;text-align:left;padding-left:10px}}
 td.pa{{font-weight:700}}td.pa.nar{{background:#ffc000}}td.pa.rojo{{background:#ff0000;color:#fff}}
-td.db{{position:relative;min-width:52px;text-align:right}}td.db i{{position:absolute;left:1px;top:2px;bottom:2px;opacity:.55;border-radius:1px}}
+td.db{{position:relative;text-align:right}}td.db i{{position:absolute;left:2px;top:4px;bottom:4px;opacity:.6;border-radius:2px}}
 td.db span{{position:relative}}
 tr.tot td{{font-weight:800;border-top:2px solid #000}}td.tg{{text-align:center}}td.gt{{background:#808080;color:#fff}}
 .pie{{font-size:10.5px;color:#666;margin-top:6px}}
@@ -256,4 +258,4 @@ def vista_alerta(lotes_visibles, campania="", forzar=None, estado=None):
         titulo = f"{alertas[0]}° " + titulo
     titulo += f" - LOTE {lotes[0]}" if len(lotes) == 1 else (f" - LOTES {', '.join(lotes)}" if len(lotes) <= 4 else "")
     n = dd.groupby(["_dia", "_vard", "_lote", "_cuartel", "_asis"]).ngroups
-    components.html(html_alerta(dd, titulo, oc), height=min(2400, 330 + 22 * (n + 1)), scrolling=True)
+    components.html(html_alerta(dd, titulo, oc), height=min(2600, 360 + 31 * (n + 1)), scrolling=True)

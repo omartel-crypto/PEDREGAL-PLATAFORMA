@@ -1033,7 +1033,7 @@ def vista_directorio(lotes_visibles):
     if hoja.startswith("🎯"):
         import proyeccion
         encabezado("Proyección vs ejecutado", "El Pedregal\u00a0\u00a0\u00a0·\u00a0\u00a0\u00a0Programa de cosecha por lote")
-        proyeccion.vista(lotes_visibles, _CTX, resumen_cajas, tabla, num_lote, html, tiles)
+        proyeccion.vista(lotes_visibles, _CTX, resumen_cajas, tabla, num_lote, html, tiles, estado_lotes())
         return
     est = {l: e for l, e in estado_lotes().items() if l in set(lotes_visibles) and e["estado"] in ("En cosecha", "Terminada")}
     if not est:

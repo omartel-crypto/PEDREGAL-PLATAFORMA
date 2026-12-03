@@ -55,7 +55,7 @@ def _lote_id(fundo, num, lote_ids):
 
 CSS = """<style>
 .pv-wrap{overflow-x:auto;border-radius:16px;border:1px solid rgba(255,255,255,.10)}
-.pv{border-collapse:collapse;width:100%;min-width:1180px;font-variant-numeric:tabular-nums}
+.pv{border-collapse:collapse;width:100%;min-width:980px;font-variant-numeric:tabular-nums}
 .pv th,.pv td{padding:10px 10px;text-align:center;white-space:nowrap;border-bottom:1px solid rgba(255,255,255,.07)}
 .pv thead tr.g th{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:#fff;padding:9px}
 .pv thead tr.h th{font-size:.72rem;letter-spacing:.04em;text-transform:uppercase;opacity:.75;font-weight:800}
@@ -68,6 +68,8 @@ CSS = """<style>
 .pv .barra u{position:absolute;top:-4px;bottom:-4px;width:3px;background:#fff;border-radius:2px;opacity:.9}
 .pv .pc{font-size:.8rem;margin-top:4px;opacity:.85}
 .pv .ok{color:#3ecf7a;font-weight:900}.pv .mal{color:#ff5a5f;font-weight:900}.pv .vac{opacity:.35}
+.pv td.cu{font-size:1.15rem;font-weight:900}
+.pv .chip{display:inline-block;margin-left:8px;font-size:.66rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:2px 7px;border-radius:99px}
 .pv tr.tot td{font-weight:900;border-top:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.04)}
 .pv-ley{font-size:.78rem;opacity:.7;margin-top:8px}
 </style>"""
@@ -83,7 +85,8 @@ def _dif(x, d=0, suf=""):
     return f"<span class='{'ok' if x >= 0 else 'mal'}'>{'+' if x >= 0 else ''}{x:,.{d}f}{suf}</span>"
 
 
-def vista(lotes_visibles, ctx, resumen_cajas, tabla, num_lote, html, tiles=None):
+def vista(lotes_visibles, ctx, resumen_cajas, tabla, num_lote, html, tiles=None, estados=None):
+    estados = estados or {}
     g, dia, nombre = datos()
     if g is None:
         st.info("Guarda el Excel del programa de cosecha (con la hoja 'bd comercial') en la carpeta "
@@ -110,10 +113,9 @@ def vista(lotes_visibles, ctx, resumen_cajas, tabla, num_lote, html, tiles=None)
         st.info("Aún no hay lotes del programa con cajas en packing.")
         return
     corte = max(f["hasta"] for f in filas)
-    for f in filas:                                         # cajas que el programa esperaba hasta el ultimo dia de packing
-        m = (dia["_num"] == f["num"]) & (dia["_dia"] <= corte)
-        f["a_fecha"] = dia.loc[m, "_cxc"].sum()
+    for f in filas:
         f["cxh_e"] = f["ejec"] / f["ha"] if f["ha"] else None
+        f["est"] = (estados.get(f["l"]) or {}).get("estado", "En cosecha")
     vars_ = sorted({f["var"] for f in filas})
     c1, c2 = st.columns(2)
     vs = c1.multiselect("🍇 Variedad", vars_, key="pv_var", placeholder="Todas las variedades")
@@ -123,15 +125,15 @@ def vista(lotes_visibles, ctx, resumen_cajas, tabla, num_lote, html, tiles=None)
     filas = [f for f in filas if f["l"] in (set(ls) or set(op))]
     if not filas:
         return st.info("Sin lotes con esos filtros.")
-    T = {k: sum(f[k] or 0 for f in filas) for k in ("proy", "a_fecha", "ejec", "ha")}
+    T = {k: sum(f[k] or 0 for f in filas) for k in ("proy", "ejec", "ha")}
     if tiles:
-        av = T["ejec"] / T["proy"] * 100 if T["proy"] else 0
-        dif = T["ejec"] - T["a_fecha"]
-        tiles([("Cajas proyectadas", f"{T['proy']:,.0f}", f"{len(filas)} lotes en cosecha · programa completo", "#fff", "caja"),
-               ("Proyectado a la fecha", f"{T['a_fecha']:,.0f}", f"lo que el programa esperaba al {corte:%d/%m}", "#fff", "calendario"),
-               ("Cajas ejecutadas", f"{T['ejec']:,.0f}", f"{av:.1f}% del programa · packing al {corte:%d/%m}", "#3ecf7a" if dif >= 0 else "#ff5a5f", "check"),
-               ("Diferencia a la fecha", f"{'+' if dif >= 0 else ''}{dif:,.0f}", "ejecutado − proyectado a la fecha",
-                "#3ecf7a" if dif >= 0 else "#ff5a5f", "alerta")])
+        cu = T["ejec"] / T["proy"] * 100 if T["proy"] else 0
+        dif = T["ejec"] - T["proy"]
+        nt = sum(f["est"] == "Terminada" for f in filas)
+        tiles([("Cajas proyectadas", f"{T['proy']:,.0f}", f"{len(filas)} lotes · {nt} terminados", "#fff", "caja"),
+               ("Cajas ejecutadas", f"{T['ejec']:,.0f}", f"packing al {corte:%d/%m}", "#fff", "check"),
+               ("Diferencia", f"{'+' if dif >= 0 else ''}{dif:,.0f}", "ejecutado − proyectado", "#3ecf7a" if dif >= 0 else "#ff5a5f", "alerta"),
+               ("Cumplimiento", f"{cu:.1f}%", "ejecutado ÷ proyectado", "#3ecf7a" if cu >= 100 else "#ffb547", "estrella")])
     colv = ctx.get("VARIEDAD_COLOR", {})
     nomv = {v.upper().replace(" ", "_"): k for k, v in ctx.get("VARIEDAD_NOMBRE", {}).items()}
 
@@ -139,21 +141,25 @@ def vista(lotes_visibles, ctx, resumen_cajas, tabla, num_lote, html, tiles=None)
         k = str(v).upper().replace(" ", "_")
         return colv.get(k) or colv.get(nomv.get(k, ""), "#9a9a8c")
 
+    def chip(e):
+        if e == "Terminada":
+            return "<span class='chip' style='background:#12301f;color:#3ecf7a'>Terminado</span>"
+        if e:
+            return "<span class='chip' style='background:#3a2a12;color:#ffb547'>En cosecha</span>"
+        return ""
+
     def fila(f, tot=False):
-        av = f["ejec"] / f["proy"] * 100 if f["proy"] else 0
-        mk = min(100, f["a_fecha"] / f["proy"] * 100) if f["proy"] else 0
-        col = "#3ecf7a" if f["ejec"] >= f["a_fecha"] else "#ff5a5f"
+        cu = f["ejec"] / f["proy"] * 100 if f["proy"] else None
         cxh_pct = f["cxh_e"] / f["cxh_p"] * 100 if f.get("cxh_p") and f.get("cxh_e") is not None else None
         dp = f.get("desc_p")
         dp_txt = "—" if dp is None or pd.isna(dp) else f"{dp:.0f}%"
         lo = ("<td class='lo'><b>Total</b></td>" if tot else
               f"<td class='lo'><b>Lote {escape(str(f['lote']))}</b><span><i style='background:{color_var(f['var'])}'></i>"
-              f"{escape(str(f['var']))}</span></td>")
+              f"{escape(str(f['var']))}</span>{chip(f.get('est'))}</td>")
         return (f"<tr{' class=tot' if tot else ''}>{lo}"
-                f"<td class='n'>{_n(f['proy'])}</td><td class='n'>{_n(f['a_fecha'])}</td><td class='e'>{_n(f['ejec'])}</td>"
-                f"<td class='av'><div class='barra'><i style='width:{min(100, av):.0f}%;background:{col}'></i>"
-                f"<u style='left:calc({mk:.0f}% - 1px)'></u></div><div class='pc'>{av:.1f}% del programa</div></td>"
-                f"<td>{_dif(f['ejec'] - f['a_fecha'])}</td>"
+                f"<td class='n'>{_n(f['proy'])}</td><td class='e'>{_n(f['ejec'])}</td>"
+                f"<td>{_dif(f['ejec'] - f['proy'])}</td>"
+                f"<td class='cu' style='color:{'#3ecf7a' if (cu or 0) >= 100 else '#ffb547'}'>{'—' if cu is None else f'{cu:.0f}%'}</td>"
                 f"<td class='n'>{_n(f.get('cxh_p'))}</td><td class='e'>{_n(f.get('cxh_e'))}</td>"
                 f"<td>{'—' if cxh_pct is None else f'{cxh_pct:.0f}%'}</td>"
                 f"<td class='n'>{dp_txt}</td>"
@@ -161,17 +167,16 @@ def vista(lotes_visibles, ctx, resumen_cajas, tabla, num_lote, html, tiles=None)
                 f"<td class='n'>{_n(f.get('peso_p'), 1)}</td><td class='e'>{_n(f.get('peso_e'), 1)}</td>"
                 f"<td>{_dif((f.get('peso_e') or 0) - f['peso_p'], 1, ' g') if f.get('peso_p') is not None and not pd.isna(f.get('peso_p')) and f.get('peso_e') else '—'}</td></tr>")
 
-    filas = sorted(filas, key=lambda x: x["lote"])
-    tot = {"proy": T["proy"], "a_fecha": T["a_fecha"], "ejec": T["ejec"],
+    filas = sorted(filas, key=lambda x: (x["est"] != "Terminada", x["lote"]))      # primero los terminados
+    tot = {"proy": T["proy"], "ejec": T["ejec"], "est": None,
            "cxh_p": T["proy"] / T["ha"] if T["ha"] else None, "cxh_e": T["ejec"] / T["ha"] if T["ha"] else None,
            "desc_p": None, "peso_p": None, "peso_e": None}
-    cab = ("<thead><tr class='g'><th style='background:#3f4247'></th><th colspan='5' style='background:#c8102e'>📦 Cajas</th>"
+    cab = ("<thead><tr class='g'><th style='background:#3f4247'></th><th colspan='4' style='background:#c8102e'>📦 Cajas</th>"
            "<th colspan='3' style='background:#a3112a'>Cajas por hectárea</th><th colspan='2' style='background:#7b4fd6'>🗑️ Descarte</th>"
            "<th colspan='3' style='background:#1f8a4c'>🫐 Peso de baya (g)</th></tr>"
-           "<tr class='h'><th>Lote</th><th>Proyectado</th><th>Proy. a la fecha</th><th>Ejecutado</th><th>Avance</th>"
-           "<th>Dif. a la fecha</th><th>Proyectado</th><th>Ejecutado</th><th>% logrado</th><th>Proyectado</th><th>Ejecutado</th>"
+           "<tr class='h'><th>Lote</th><th>Proyectado</th><th>Ejecutado</th><th>Diferencia</th><th>Cumplimiento</th><th>Proyectado</th><th>Ejecutado</th><th>% logrado</th><th>Proyectado</th><th>Ejecutado</th>"
            "<th>Proyectado</th><th>Ejecutado</th><th>Diferencia</th></tr></thead>")
     html(CSS + f"<div class='pv-wrap'><table class='pv'>{cab}<tbody>{''.join(fila(f) for f in filas)}{fila(tot, True)}</tbody></table></div>"
          f"<div class='pv-ley'>Proyección: {escape(nombre)} · Ejecutado: Excel diario de packing (cajas equivalentes) al {corte:%d/%m}"
-         " · Barra: avance del programa; la rayita blanca marca lo que el programa esperaba a la fecha (verde = vamos igual o mejor)"
+         " · Primero los lotes terminados · Cumplimiento = ejecutado ÷ proyectado"
          " · Cajas por ha sobre las ha productivas del programa · Descarte ejecutado y peso de baya proyectado: sin dato aún.</div>")

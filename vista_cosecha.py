@@ -1092,11 +1092,29 @@ def cajas_detalle(lote_id):
                           "nivel": semaforo(d["cajas_eq"], prom, mayor_es_peor=False)} for _, d in dias.iterrows()],
                         prom=prom, prom_txt=f"promedio {prom:,.0f} / día", leyenda=False)
         with c2:
+            import proyeccion
+            pr = proyeccion.del_lote(lote_id, list(_CTX["props"]["lote_id"].unique()))
+
+            def vs(ejec, proy, suf=""):
+                """Linea discreta 'Proyectado X · diferencia' con una barrita de cumplimiento."""
+                if not proy:
+                    return ""
+                dif = ejec - proy
+                pc = ejec / proy * 100
+                col = VERDE if dif >= 0 else ROJO_V
+                return (f"<div style='margin-top:8px;padding-top:8px;border-top:1px dashed rgba(127,127,127,.35);font-size:.82rem'>"
+                        f"Proyectado <b>{proy:,.0f}</b>{suf} · <b style='color:{col}'>{'+' if dif >= 0 else ''}{dif:,.0f}</b>"
+                        f"<div style='height:6px;border-radius:4px;background:rgba(127,127,127,.25);margin-top:6px;overflow:hidden'>"
+                        f"<div style='width:{min(100, pc):.0f}%;height:100%;background:{col};border-radius:4px'></div></div>"
+                        f"<div style='opacity:.75;margin-top:3px'>{pc:.0f}% de lo proyectado</div></div>")
+
             html("<div class='tiles' style='grid-template-columns:1fr;margin-top:0'>"
                  + tile("Total cajas equivalentes", f"{rc['total']:,.0f}",
-                        f"{rc['desde']:%d/%m} al {rc['hasta']:%d/%m} · {len(rc['dias'])} días de packing", AMBAR, "caja")
+                        f"{rc['desde']:%d/%m} al {rc['hasta']:%d/%m} · {len(rc['dias'])} días de packing"
+                        + (vs(rc["total"], pr["total"]) if pr else ""), AMBAR, "caja")
                  + tile("Cajas por hectárea", f"{rc['por_ha']:,.0f}" if rc["por_ha"] else "—",
-                        f"sobre {rc['ha']:,.1f} ha del lote", "#fff", "area")
+                        f"sobre {rc['ha']:,.1f} ha del lote"
+                        + (vs(rc["por_ha"] or 0, pr["cxh"], " /ha") if pr and pr["cxh"] else ""), "#fff", "area")
                  + tile("Kilos reales", f"{rc['kg'] / 1000:,.1f} t" if rc["kg"] else "—",
                         f"{rc['fisicas']:,.0f} cajas físicas" if rc["fisicas"] else "", "#fff", "balanza")
                  + "</div>")
@@ -1109,7 +1127,8 @@ def cajas_detalle(lote_id):
             html("<div class='rp-grid'>" + reparto(dl, "calibre", med, "Por calibre") + reparto(dl, "_cat", med, "Por categoría")
                  + reparto(dl, "presentacion", med, "Por presentación") + "</div>")
         html(f"<div class='nota'>Fuente: {escape(rc['archivo'])} (fecha de producción en planta). Las cajas de lotes "
-             "mezclados (código AZ) se reparten mitad y mitad entre los dos lotes.</div>")
+             "mezclados (código AZ) ya vienen repartidas mitad y mitad en el Excel. Proyectado: programa de cosecha "
+             "(Maestro\\proyeccion).</div>")
 
 
 def ficha(lote_id):

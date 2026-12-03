@@ -53,6 +53,21 @@ def _lote_id(fundo, num, lote_ids):
     return f[0] if f else None
 
 
+def del_lote(lote_id, lote_ids):
+    """Proyeccion de un lote (cajas totales, cajas/ha y ha productivas) o None si no esta en el programa."""
+    try:
+        g, _, _ = datos()
+    except Exception:
+        return None
+    if g is None:
+        return None
+    for _, p in g.iterrows():
+        if _lote_id(p["Fundo"], p["_num"], lote_ids) == lote_id:
+            return {"total": float(p["total"]), "cxh": float(p["cxh"]) if pd.notna(p["cxh"]) else None,
+                    "ha": float(p["ha"]) if pd.notna(p["ha"]) else None}
+    return None
+
+
 CSS = """<style>
 .pv-wrap{overflow-x:auto;border-radius:16px;border:1px solid rgba(255,255,255,.10)}
 .pv{border-collapse:collapse;width:100%;min-width:980px;font-variant-numeric:tabular-nums}

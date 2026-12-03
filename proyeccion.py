@@ -127,14 +127,21 @@ def vista(lotes_visibles, ctx, resumen_cajas, tabla, num_lote, html, tiles=None,
         return st.info("Sin lotes con esos filtros.")
     T = {k: sum(f[k] or 0 for f in filas) for k in ("proy", "ejec", "ha")}
     if tiles:
-        cu = T["ejec"] / T["proy"] * 100 if T["proy"] else 0
-        dif = T["ejec"] - T["proy"]
+        # programa de TODA la campaña (tambien lotes que aun no empiezan), con los mismos filtros de variedad / lote
+        gp = g[g["variedad"].isin(vs)] if vs else g
+        if ls:
+            gp = gp[gp["lote_id"].isin(ls)]
+        prog = float(gp["total"].sum())
+        av = T["ejec"] / prog * 100 if prog else 0
         nt = sum(f["est"] == "Terminada" for f in filas)
-        tiles([("Cajas proyectadas", f"{T['proy']:,.0f}", f"{len(filas)} lotes · {nt} terminados", "#fff", "caja"),
-               ("Cajas ejecutadas", f"{T['ejec']:,.0f}", f"packing al {corte:%d/%m}", "#fff", "check"),
-               ("Diferencia", f"{'+' if dif >= 0 else ''}{dif:,.0f}", "ejecutado − proyectado", "#3ecf7a" if dif >= 0 else "#ff5a5f", "alerta"),
-               ("Cajas por ha", f"{(T['ejec'] / T['ha'] if T['ha'] else 0):,.0f}",
-                f"proyectado {(T['proy'] / T['ha'] if T['ha'] else 0):,.0f} cajas/ha", "#fff", "estrella")])
+        tiles([("Programa de la campaña", f"{prog:,.0f}", f"cajas proyectadas · {len(gp)} lotes del programa", "#fff", "caja"),
+               ("Cajas ejecutadas", f"{T['ejec']:,.0f}", f"{len(filas)} lotes cosechados · {nt} terminados · al {corte:%d/%m}", "#fff", "check"),
+               ("Avance de la campaña", f"{av:.1f}%", "ejecutado ÷ programa de la campaña", "#3ecf7a", "estrella"),
+               ("Por cosechar", f"{max(0, prog - T['ejec']):,.0f}", "cajas que faltan según el programa", "#ffb547", "calendario")])
+        html(f"<div style='margin:-4px 0 14px'><div style='height:16px;border-radius:9px;background:rgba(127,127,127,.25);overflow:hidden'>"
+             f"<div style='width:{min(100, av):.1f}%;height:100%;border-radius:9px;background:linear-gradient(90deg,#1f8a4c,#3ecf7a)'></div></div>"
+             f"<div style='font-size:.8rem;opacity:.75;margin-top:4px'>Avance de la campaña: <b>{T['ejec']:,.0f}</b> de "
+             f"<b>{prog:,.0f}</b> cajas ({av:.1f}%)</div></div>")
     colv = ctx.get("VARIEDAD_COLOR", {})
     nomv = {v.upper().replace(" ", "_"): k for k, v in ctx.get("VARIEDAD_NOMBRE", {}).items()}
 

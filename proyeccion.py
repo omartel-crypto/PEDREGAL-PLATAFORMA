@@ -133,7 +133,8 @@ def vista(lotes_visibles, ctx, resumen_cajas, tabla, num_lote, html, tiles=None,
         tiles([("Cajas proyectadas", f"{T['proy']:,.0f}", f"{len(filas)} lotes · {nt} terminados", "#fff", "caja"),
                ("Cajas ejecutadas", f"{T['ejec']:,.0f}", f"packing al {corte:%d/%m}", "#fff", "check"),
                ("Diferencia", f"{'+' if dif >= 0 else ''}{dif:,.0f}", "ejecutado − proyectado", "#3ecf7a" if dif >= 0 else "#ff5a5f", "alerta"),
-               ("Cumplimiento", f"{cu:.1f}%", "ejecutado ÷ proyectado", "#3ecf7a" if cu >= 100 else "#ffb547", "estrella")])
+               ("Cajas por ha", f"{(T['ejec'] / T['ha'] if T['ha'] else 0):,.0f}",
+                f"proyectado {(T['proy'] / T['ha'] if T['ha'] else 0):,.0f} cajas/ha", "#fff", "estrella")])
     colv = ctx.get("VARIEDAD_COLOR", {})
     nomv = {v.upper().replace(" ", "_"): k for k, v in ctx.get("VARIEDAD_NOMBRE", {}).items()}
 
@@ -149,34 +150,92 @@ def vista(lotes_visibles, ctx, resumen_cajas, tabla, num_lote, html, tiles=None,
         return ""
 
     def fila(f, tot=False):
-        cu = f["ejec"] / f["proy"] * 100 if f["proy"] else None
-        cxh_pct = f["cxh_e"] / f["cxh_p"] * 100 if f.get("cxh_p") and f.get("cxh_e") is not None else None
         dp = f.get("desc_p")
         dp_txt = "—" if dp is None or pd.isna(dp) else f"{dp:.0f}%"
+        dcxh = (f["cxh_e"] - f["cxh_p"]) if f.get("cxh_p") is not None and f.get("cxh_e") is not None else None
+        pe, pp = f.get("peso_e"), f.get("peso_p")
+        dpe = (pe - pp) if pe is not None and pp is not None and not pd.isna(pp) and not pd.isna(pe) else None
         lo = ("<td class='lo'><b>Total</b></td>" if tot else
               f"<td class='lo'><b>Lote {escape(str(f['lote']))}</b><span><i style='background:{color_var(f['var'])}'></i>"
               f"{escape(str(f['var']))}</span>{chip(f.get('est'))}</td>")
         return (f"<tr{' class=tot' if tot else ''}>{lo}"
-                f"<td class='n'>{_n(f['proy'])}</td><td class='e'>{_n(f['ejec'])}</td>"
-                f"<td>{_dif(f['ejec'] - f['proy'])}</td>"
-                f"<td class='cu' style='color:{'#3ecf7a' if (cu or 0) >= 100 else '#ffb547'}'>{'—' if cu is None else f'{cu:.0f}%'}</td>"
-                f"<td class='n'>{_n(f.get('cxh_p'))}</td><td class='e'>{_n(f.get('cxh_e'))}</td>"
-                f"<td>{'—' if cxh_pct is None else f'{cxh_pct:.0f}%'}</td>"
-                f"<td class='n'>{dp_txt}</td>"
-                f"<td class='vac'>—</td>"
-                f"<td class='n'>{_n(f.get('peso_p'), 1)}</td><td class='e'>{_n(f.get('peso_e'), 1)}</td>"
-                f"<td>{_dif((f.get('peso_e') or 0) - f['peso_p'], 1, ' g') if f.get('peso_p') is not None and not pd.isna(f.get('peso_p')) and f.get('peso_e') else '—'}</td></tr>")
+                f"<td class='n'>{_n(f['proy'])}</td><td class='e'>{_n(f['ejec'])}</td><td class='d'>{_dif(f['ejec'] - f['proy'])}</td>"
+                f"<td class='n'>{_n(f.get('cxh_p'))}</td><td class='e'>{_n(f.get('cxh_e'))}</td><td class='d'>{_dif(dcxh)}</td>"
+                f"<td class='n'>{dp_txt}</td><td class='vac'>—</td>"
+                f"<td class='n'>{_n(pp, 1)}</td><td class='e'>{_n(pe, 1)}</td><td class='d'>{_dif(dpe, 1, ' g')}</td></tr>")
 
     filas = sorted(filas, key=lambda x: (x["est"] != "Terminada", x["lote"]))      # primero los terminados
     tot = {"proy": T["proy"], "ejec": T["ejec"], "est": None,
            "cxh_p": T["proy"] / T["ha"] if T["ha"] else None, "cxh_e": T["ejec"] / T["ha"] if T["ha"] else None,
            "desc_p": None, "peso_p": None, "peso_e": None}
-    cab = ("<thead><tr class='g'><th style='background:#3f4247'></th><th colspan='4' style='background:#c8102e'>📦 Cajas</th>"
+    cab = ("<colgroup><col class='c0'>" + "<col class='cn'>" * 11 + "</colgroup>"
+           "<thead><tr class='g'><th style='background:#3f4247'></th><th colspan='3' style='background:#c8102e'>📦 Cajas</th>"
            "<th colspan='3' style='background:#a3112a'>Cajas por hectárea</th><th colspan='2' style='background:#7b4fd6'>🗑️ Descarte</th>"
            "<th colspan='3' style='background:#1f8a4c'>🫐 Peso de baya (g)</th></tr>"
-           "<tr class='h'><th>Lote</th><th>Proyectado</th><th>Ejecutado</th><th>Diferencia</th><th>Cumplimiento</th><th>Proyectado</th><th>Ejecutado</th><th>% logrado</th><th>Proyectado</th><th>Ejecutado</th>"
-           "<th>Proyectado</th><th>Ejecutado</th><th>Diferencia</th></tr></thead>")
-    html(CSS + f"<div class='pv-wrap'><table class='pv'>{cab}<tbody>{''.join(fila(f) for f in filas)}{fila(tot, True)}</tbody></table></div>"
-         f"<div class='pv-ley'>Proyección: {escape(nombre)} · Ejecutado: Excel diario de packing (cajas equivalentes) al {corte:%d/%m}"
-         " · Primero los lotes terminados · Cumplimiento = ejecutado ÷ proyectado"
-         " · Cajas por ha sobre las ha productivas del programa · Descarte ejecutado y peso de baya proyectado: sin dato aún.</div>")
+           "<tr class='h'><th>Lote</th>" + "<th>Proyectado</th><th>Ejecutado</th><th>Diferencia</th>" * 2
+           + "<th>Proyectado</th><th>Ejecutado</th><th>Proyectado</th><th>Ejecutado</th><th>Diferencia</th></tr></thead>")
+    import streamlit.components.v1 as components
+    hoja = f"<table class='pv'>{cab}<tbody>{''.join(fila(f) for f in filas)}{fila(tot, True)}</tbody></table>"
+    titulo = f"PROYECCIÓN VS EJECUTADO · {len(filas)} LOTES · PACKING AL {corte:%d/%m/%Y}"
+    components.html(_pagina(hoja, titulo, nombre), height=200 + 64 * (len(filas) + 1), scrolling=True)
+    st.download_button("⬇  Descargar en Excel", _excel(filas, tot, corte), key="pv_xls",
+                       file_name=f"proyeccion_vs_ejecutado_{corte:%d%m}.xlsx",
+                       mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+def _pagina(hoja, titulo, nombre):
+    return f"""<!doctype html><html><head><meta charset='utf-8'>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+body{{margin:0;font-family:Inter,'Segoe UI',Arial,sans-serif;background:transparent;color:#f4ece8}}
+.bar{{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}}
+.bar button{{font:700 14px 'Segoe UI',Arial;padding:9px 16px;border-radius:10px;border:1px solid #444;background:#1e1a1b;color:#f4ece8;cursor:pointer}}
+.bar button.p{{background:#c8102e;border-color:#c8102e;color:#fff}}
+#hoja{{background:#141112;border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:16px;overflow:auto}}
+#hoja:fullscreen{{border-radius:0;padding:28px}}
+h2{{margin:0 0 12px;font-size:18px;font-weight:900;letter-spacing:.04em}}
+.pv{{border-collapse:collapse;width:100%;table-layout:fixed;font-variant-numeric:tabular-nums;min-width:1000px}}
+.pv col.c0{{width:210px}}
+.pv th,.pv td{{padding:10px 6px;text-align:center;white-space:nowrap;border-bottom:1px solid rgba(255,255,255,.08);overflow:hidden}}
+.pv thead tr.g th{{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#fff;padding:9px}}
+.pv thead tr.h th{{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:#bdb3ae;font-weight:800}}
+.pv td.lo{{text-align:left;padding-left:12px}}.pv td.lo b{{font-size:17px;font-weight:900;display:block}}
+.pv td.lo span{{font-size:12px;color:#d8ccc6;display:inline-flex;gap:6px;align-items:center}}.pv td.lo span i{{width:9px;height:9px;border-radius:50%;display:inline-block}}
+.pv td.n{{font-size:15px}}.pv td.e{{font-size:17px;font-weight:900}}.pv td.d{{font-size:15px}}
+.ok{{color:#3ecf7a;font-weight:900}}.mal{{color:#ff5a5f;font-weight:900}}.vac{{color:#5d5654}}
+.chip{{display:inline-block;margin-left:8px;font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:2px 7px;border-radius:99px;vertical-align:1px}}
+.pv tr.tot td{{font-weight:900;border-top:2px solid rgba(255,255,255,.4);background:rgba(255,255,255,.05)}}
+.ley{{font-size:11.5px;color:#a89c97;margin-top:10px}}
+</style></head><body>
+<div class='bar'><button class='p' onclick='pant()'>⛶ Pantalla completa</button><button onclick='img()'>⬇ Imagen HD</button></div>
+<div id='hoja'><h2>{escape(titulo)}</h2>{hoja}
+<div class='ley'>Proyección: {escape(nombre)} · Ejecutado: Excel diario de packing (cajas equivalentes) · Primero los lotes terminados ·
+Cajas por ha sobre las ha productivas del programa · Diferencia = ejecutado − proyectado</div></div>
+<script>
+async function pant(){{const e=document.getElementById('hoja');try{{if(document.fullscreenElement){{await document.exitFullscreen();return}}await e.requestFullscreen()}}catch(x){{}}}}
+async function img(){{if(!window.html2canvas)return;const e=document.getElementById('hoja');const w=e.style.overflow;e.style.overflow='visible';
+const c=await html2canvas(e,{{scale:3,backgroundColor:'#141112',logging:false,windowWidth:e.scrollWidth+40}});e.style.overflow=w;
+const a=document.createElement('a');a.download='proyeccion_vs_ejecutado.png';a.href=c.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove()}}
+</script></body></html>"""
+
+
+def _excel(filas, tot, corte):
+    import io
+    rows = []
+    for f in filas + [dict(tot, lote="Total", var="", est="")]:
+        rows.append({"Lote": f["lote"], "Variedad": f.get("var", ""), "Estado": f.get("est") or "",
+                     "Cajas proyectadas": f["proy"], "Cajas ejecutadas": f["ejec"], "Diferencia cajas": f["ejec"] - f["proy"],
+                     "Cajas/ha proyectado": f.get("cxh_p"), "Cajas/ha ejecutado": f.get("cxh_e"),
+                     "Diferencia cajas/ha": (f["cxh_e"] - f["cxh_p"]) if f.get("cxh_p") is not None and f.get("cxh_e") is not None else None,
+                     "% Descarte proyectado": f.get("desc_p"), "% Descarte ejecutado": None,
+                     "Peso baya proyectado (g)": f.get("peso_p"), "Peso baya ejecutado (g)": f.get("peso_e")})
+    buf = io.BytesIO()
+    with pd.ExcelWriter(buf, engine="openpyxl") as w:
+        pd.DataFrame(rows).to_excel(w, index=False, sheet_name=f"Al {corte:%d-%m}")
+        ws = w.sheets[f"Al {corte:%d-%m}"]
+        for i in range(1, 14):
+            ws.column_dimensions[ws.cell(1, i).column_letter].width = 16
+            for r in range(2, len(rows) + 2):
+                if i >= 4 and isinstance(ws.cell(r, i).value, (int, float)):
+                    ws.cell(r, i).number_format = "#,##0" if i <= 9 else "0.0"
+    return buf.getvalue()

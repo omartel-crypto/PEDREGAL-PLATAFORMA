@@ -1028,6 +1028,13 @@ def vista_packing():
 def vista_directorio(lotes_visibles):
     """Consolidado de calidad de toda la cosecha, para presentar al directorio."""
     import streamlit.components.v1 as components
+    hoja = st.segmented_control("Hoja", ["📊  Consolidado de calidad", "🎯  Proyección vs ejecutado"], key="dir_hoja",
+                                default="📊  Consolidado de calidad", label_visibility="collapsed") or "📊  Consolidado de calidad"
+    if hoja.startswith("🎯"):
+        import proyeccion
+        encabezado("Proyección vs ejecutado", "El Pedregal\u00a0\u00a0\u00a0·\u00a0\u00a0\u00a0Programa de cosecha por lote")
+        proyeccion.vista(lotes_visibles, _CTX, resumen_cajas, tabla, num_lote, html, tiles)
+        return
     est = {l: e for l, e in estado_lotes().items() if l in set(lotes_visibles) and e["estado"] in ("En cosecha", "Terminada")}
     if not est:
         st.info("Aún no hay lotes con cosecha.")

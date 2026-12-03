@@ -1091,30 +1091,38 @@ def cajas_detalle(lote_id):
                           "sub": f"<b>{d['kg'] / 1000:,.1f}</b> t",
                           "nivel": semaforo(d["cajas_eq"], prom, mayor_es_peor=False)} for _, d in dias.iterrows()],
                         prom=prom, prom_txt=f"promedio {prom:,.0f} / día", leyenda=False)
-        with c2:
             import proyeccion
             pr = proyeccion.del_lote(lote_id, list(_CTX["props"]["lote_id"].unique()))
-
-            def vs(ejec, proy, suf=""):
-                """Linea discreta 'Proyectado X · diferencia' con una barrita de cumplimiento."""
-                if not proy:
-                    return ""
-                dif = ejec - proy
-                pc = ejec / proy * 100
-                col = VERDE if dif >= 0 else ROJO_V
-                return (f"<div style='margin-top:8px;padding-top:8px;border-top:1px dashed rgba(127,127,127,.35);font-size:.82rem'>"
-                        f"Proyectado <b>{proy:,.0f}</b>{suf} · <b style='color:{col}'>{'+' if dif >= 0 else ''}{dif:,.0f}</b>"
-                        f"<div style='height:6px;border-radius:4px;background:rgba(127,127,127,.25);margin-top:6px;overflow:hidden'>"
-                        f"<div style='width:{min(100, pc):.0f}%;height:100%;background:{col};border-radius:4px'></div></div>"
-                        f"<div style='opacity:.75;margin-top:3px'>{pc:.0f}% de lo proyectado</div></div>")
-
+            if pr:
+                def fila_pv(nombre, ejec, proy, suf=""):
+                    if not proy:
+                        return ""
+                    dif, pc = ejec - proy, ejec / proy * 100
+                    col = VERDE if dif >= 0 else ROJO_V
+                    return (f"<div class='pvl'><span class='pn'>{nombre}</span>"
+                            f"<span class='pv1'>Proyectado <i>{proy:,.0f}{suf}</i></span>"
+                            f"<span class='pv1'>Ejecutado <i>{ejec:,.0f}{suf}</i></span>"
+                            f"<span class='pv1' style='color:{col}'>Diferencia <i>{'+' if dif >= 0 else ''}{dif:,.0f}</i></span>"
+                            f"<span class='pbar'><em style='width:{min(100, pc):.0f}%;background:{col}'></em></span>"
+                            f"<span class='pp' style='color:{col}'>{pc:.0f}%</span></div>")
+                html("<style>.pvbox{margin-top:12px;border:1px solid rgba(127,127,127,.25);border-radius:14px;padding:10px 16px}"
+                     ".pvbox .t{font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.7;margin-bottom:4px}"
+                     ".pvl{display:grid;grid-template-columns:7.5em repeat(3,minmax(0,1fr)) minmax(60px,1.2fr) 3.2em;gap:10px;"
+                     "align-items:center;padding:6px 0;font-size:.88rem}"
+                     ".pvl .pn{font-weight:800}.pvl .pv1{opacity:.9;white-space:nowrap}.pvl .pv1 i{font-style:normal;font-weight:900;margin-left:4px}"
+                     ".pvl .pbar{height:7px;border-radius:4px;background:rgba(127,127,127,.25);overflow:hidden}"
+                     ".pvl .pbar em{display:block;height:100%;border-radius:4px}.pvl .pp{font-weight:900;text-align:right}"
+                     "@media(max-width:900px){.pvl{grid-template-columns:1fr 1fr}.pvl .pn{grid-column:1/-1}}</style>"
+                     "<div class='pvbox'><div class='t'>🎯 Proyectado vs ejecutado · programa de cosecha</div>"
+                     + fila_pv("📦 Cajas", rc["total"], pr["total"])
+                     + fila_pv("Cajas / ha", rc["por_ha"] or 0, pr["cxh"])
+                     + "</div>")
+        with c2:
             html("<div class='tiles' style='grid-template-columns:1fr;margin-top:0'>"
                  + tile("Total cajas equivalentes", f"{rc['total']:,.0f}",
-                        f"{rc['desde']:%d/%m} al {rc['hasta']:%d/%m} · {len(rc['dias'])} días de packing"
-                        + (vs(rc["total"], pr["total"]) if pr else ""), AMBAR, "caja")
+                        f"{rc['desde']:%d/%m} al {rc['hasta']:%d/%m} · {len(rc['dias'])} días de packing", AMBAR, "caja")
                  + tile("Cajas por hectárea", f"{rc['por_ha']:,.0f}" if rc["por_ha"] else "—",
-                        f"sobre {rc['ha']:,.1f} ha del lote"
-                        + (vs(rc["por_ha"] or 0, pr["cxh"], " /ha") if pr and pr["cxh"] else ""), "#fff", "area")
+                        f"sobre {rc['ha']:,.1f} ha del lote", "#fff", "area")
                  + tile("Kilos reales", f"{rc['kg'] / 1000:,.1f} t" if rc["kg"] else "—",
                         f"{rc['fisicas']:,.0f} cajas físicas" if rc["fisicas"] else "", "#fff", "balanza")
                  + "</div>")

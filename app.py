@@ -105,6 +105,16 @@ def _inicio():
 _inicio()
 
 
+@st.cache_data(ttl=300, show_spinner=False)
+def _estados_nube():
+    """Cada 5 min trae de GitHub los estados de lote guardados en Admin (en linea el disco se borra al reiniciar)."""
+    import estado_nube
+    return estado_nube.bajar(os.path.join("Maestro", "estado_lotes.xlsx"))
+
+
+_estados_nube()
+
+
 # ---------------------------------------------------------------- actualizacion automatica (solo en linea)
 # En Streamlit Cloud, si en Secrets estan las claves de Athena (ATHENA_KEY, ATHENA_SECRET, ATHENA_REGION, ATHENA_S3),
 # cada hora se bajan los datos nuevos de Pedregal en segundo plano. En la laptop se sigue usando el boton.

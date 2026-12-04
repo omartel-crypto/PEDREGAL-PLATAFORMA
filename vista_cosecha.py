@@ -696,8 +696,19 @@ def admin(lotes_visibles):
         pd.DataFrame({"lote_id": ed["Lote"], "estado_automatico": ed["Automático"],
                       "estado_manual": ed["Estado a mano"].fillna(""), "nota": ed["Nota"].fillna("")}).to_excel(
             ESTADOS_XLSX, index=False)
-        st.success("Guardado. Ya se aplica para todos los usuarios.")
+        import estado_nube
+        ok, msg = estado_nube.subir(ESTADOS_XLSX) if os.name != "nt" else (True, "en la laptop")
+        st.cache_data.clear()
+        if ok:
+            st.session_state["_msg_estado"] = ("ok", "Guardado. Ya se aplica para todos los usuarios y se mantiene "
+                                                     "aunque la app se reinicie.")
+        else:
+            st.session_state["_msg_estado"] = ("warn", f"Guardado solo hasta que la app se reinicie ({msg}). Para que se "
+                                                       "mantenga, agrega el secret GITHUB_TOKEN en Streamlit.")
         st.rerun()
+    if st.session_state.get("_msg_estado"):
+        t, m = st.session_state.pop("_msg_estado")
+        (st.success if t == "ok" else st.warning)(m)
     revision_datos(lotes_visibles)
     band("¿De dónde vienen los datos de un lote?")
     l = st.selectbox("Lote", orden_lotes(list(est)), index=None, placeholder="Elige un lote", format_func=etiqueta_lote,

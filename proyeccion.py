@@ -203,6 +203,102 @@ def vista(lotes_visibles, ctx, resumen_cajas, tabla, num_lote, html, tiles=None,
     st.download_button("⬇  Descargar en Excel", _excel(filas, tot, corte), key="pv_xls",
                        file_name=f"proyeccion_vs_ejecutado_{corte:%d%m}.xlsx",
                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    gq = g[g["variedad"].isin(vs)] if vs else g
+    if ls:
+        gq = gq[gq["lote_id"].isin(ls)]
+    _grafico_semanal(gq, dia, filas, resumen_cajas, components)
+
+
+ADELANTO_DIAS = 15        # el programa se corrio: la cosecha empezo ~15 dias antes de lo proyectado
+
+
+def _semana(fechas):
+    f = pd.to_datetime(fechas).dt.normalize()
+    return f - pd.to_timedelta(f.dt.weekday, unit="D")          # lunes de cada semana
+
+
+def _grafico_semanal(gq, dia, filas, resumen_cajas, components):
+    """Lineas por semana: programa inicial, programa corrido 15 dias antes y ejecutado de packing."""
+    import json
+    d = dia[dia["_num"].isin(set(gq["_num"]))].dropna(subset=["_dia"])
+    if d.empty:
+        return
+    p1 = d.groupby(_semana(d["_dia"]))["_cxc"].sum()
+    p2 = d.groupby(_semana(d["_dia"] - pd.Timedelta(days=ADELANTO_DIAS)))["_cxc"].sum()
+    partes = []
+    for f in filas:
+        rc = resumen_cajas(f["l"])
+        if rc is not None and len(rc["dias"]):
+            partes.append(rc["dias"][["fecha", "cajas_eq"]])
+    ej = pd.concat(partes) if partes else pd.DataFrame(columns=["fecha", "cajas_eq"])
+    e = ej.groupby(_semana(ej["fecha"]))["cajas_eq"].sum() if len(ej) else pd.Series(dtype=float)
+    todas = set(p1.index) | set(p2.index) | set(e.index)
+    semanas = list(pd.date_range(min(todas), max(todas), freq="7D"))          # semanas seguidas, sin saltos
+    ult_e = max(e.index) if len(e) else None
+    lab = [[f"Sem {w.isocalendar()[1]}", f"{w:%d/%m}"] for w in semanas]
+    ser = lambda sr, corta=None: [None if (corta is not None and w > corta) else round(float(sr.get(w, 0)), 0) for w in semanas]
+    datos = {"lab": lab, "p1": ser(p1), "p2": ser(p2), "e": ser(e, ult_e)}
+    tot = {"p1": float(p1.sum()), "p2": float(p2.sum()), "e": float(e.sum())}
+    components.html(_html_grafico(json.dumps(datos), tot), height=640, scrolling=False)
+
+
+def _html_grafico(datos_json, tot):
+    return f"""<!doctype html><html><head><meta charset='utf-8'>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+body{{margin:0;font-family:Inter,'Segoe UI',Arial,sans-serif;background:transparent;color:#f4ece8}}
+.bar{{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px;align-items:center}}
+.bar button{{font:700 14px 'Segoe UI',Arial;padding:9px 16px;border-radius:10px;border:1px solid #444;background:#1e1a1b;color:#f4ece8;cursor:pointer}}
+.bar button.p{{background:#c8102e;border-color:#c8102e;color:#fff}}
+.bar button.on{{background:#f4ece8;color:#141112;border-color:#f4ece8}}
+.bar .sp{{flex:1}}
+#card{{background:#141112;border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:18px 20px 14px}}
+#card:fullscreen{{border-radius:0;padding:30px;display:flex;flex-direction:column}}
+#card:fullscreen .cv{{flex:1;height:auto}}
+h2{{margin:0;font-size:18px;font-weight:900;letter-spacing:.04em}}
+.sub{{font-size:12.5px;color:#a89c97;margin:4px 0 12px}}
+.ley{{display:flex;gap:22px;flex-wrap:wrap;margin:0 0 10px;font-size:13px}}
+.ley span{{display:inline-flex;align-items:center;gap:8px}}.ley i{{width:26px;height:4px;border-radius:2px;display:inline-block}}
+.ley b{{font-weight:900}}
+.cv{{position:relative;height:430px}}
+</style></head><body>
+<div class='bar'><button class='p' onclick='pant()'>⛶ Pantalla completa</button><button onclick='img()'>⬇ Imagen HD</button>
+<span class='sp'></span><button id='bs' class='on' onclick='modo(false)'>Por semana</button><button id='ba' onclick='modo(true)'>Acumulado</button></div>
+<div id='card'><h2>📈 CAJAS POR SEMANA · PROYECTADO VS EJECUTADO</h2>
+<div class='sub'>Programa inicial · programa corrido 15 días antes (la cosecha empezó antes) · ejecutado real de packing (cajas equivalentes)</div>
+<div class='ley'><span><i style='background:#8c8582'></i>Proyectado inicial <b>{tot["p1"]:,.0f}</b></span>
+<span><i style='background:#ffb547'></i>Proyectado −15 días <b>{tot["p2"]:,.0f}</b></span>
+<span><i style='background:#3ecf7a;height:5px'></i>Ejecutado <b>{tot["e"]:,.0f}</b></span></div>
+<div class='cv'><canvas id='c'></canvas></div></div>
+<script>
+const D={datos_json};
+const acum=a=>{{let s=0;return a.map(v=>v==null?null:(s+=v))}};
+const etiquetas={{id:'etq',afterDatasetsDraw(ch){{const m=ch.getDatasetMeta(2),x=ch.ctx;if(m.hidden)return;x.save();x.font='800 12px Inter,Segoe UI,Arial';
+x.fillStyle='#3ecf7a';x.textAlign='center';m.data.forEach((p,i)=>{{const v=ch.data.datasets[2].data[i];if(v==null)return;
+x.fillText(v>=1000?(v/1000).toFixed(v>=100000?0:1)+'k':v,p.x,p.y-12)}});x.restore()}}}};
+let ch=null,ac=false;
+function dibuja(){{
+ const f=ac?acum:(a=>a);
+ const ds=[{{label:'Proyectado inicial',data:f(D.p1),borderColor:'#8c8582',backgroundColor:'#8c8582',borderWidth:2.5,borderDash:[7,5],pointRadius:3,tension:.25,spanGaps:true}},
+  {{label:'Proyectado −15 días',data:f(D.p2),borderColor:'#ffb547',backgroundColor:'#ffb547',borderWidth:3,pointRadius:3,tension:.25,spanGaps:true}},
+  {{label:'Ejecutado',data:f(D.e),borderColor:'#3ecf7a',backgroundColor:'rgba(62,207,122,.15)',fill:true,borderWidth:4,pointRadius:5,pointHoverRadius:7,tension:.25}}];
+ if(ch){{ch.data.datasets=ds;ch.update();return}}
+ ch=new Chart(document.getElementById('c'),{{type:'line',data:{{labels:D.lab,datasets:ds}},plugins:[etiquetas],
+  options:{{responsive:true,maintainAspectRatio:false,interaction:{{mode:'index',intersect:false}},layout:{{padding:{{top:22}}}},
+   plugins:{{legend:{{display:false}},tooltip:{{backgroundColor:'#1e1a1b',borderColor:'#444',borderWidth:1,padding:10,
+     callbacks:{{label:c=>' '+c.dataset.label+': '+(c.parsed.y==null?'—':Math.round(c.parsed.y).toLocaleString('en-US'))+' cajas'}}}}}},
+   scales:{{x:{{ticks:{{color:'#bdb3ae',font:{{size:12,weight:'700'}}}},grid:{{color:'rgba(255,255,255,.05)'}}}},
+     y:{{beginAtZero:true,ticks:{{color:'#bdb3ae',callback:v=>v>=1000?(v/1000)+'k':v}},grid:{{color:'rgba(255,255,255,.08)'}}}}}}}}}});
+}}
+function modo(a){{ac=a;document.getElementById('ba').className=a?'on':'';document.getElementById('bs').className=a?'':'on';dibuja()}}
+dibuja();
+async function pant(){{const e=document.getElementById('card');try{{if(document.fullscreenElement){{await document.exitFullscreen();return}}await e.requestFullscreen()}}catch(x){{}}}}
+async function img(){{if(!window.html2canvas)return;const e=document.getElementById('card');
+const c=await html2canvas(e,{{scale:3,backgroundColor:'#141112',logging:false}});
+const a=document.createElement('a');a.download='cajas_por_semana_proyectado_vs_ejecutado.png';a.href=c.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove()}}
+document.addEventListener('fullscreenchange',()=>setTimeout(()=>ch&&ch.resize(),150));
+</script></body></html>"""
 
 
 def _pagina(hoja, titulo, nombre):

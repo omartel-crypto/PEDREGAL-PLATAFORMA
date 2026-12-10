@@ -1428,6 +1428,11 @@ def defectos(df, col_total, unidad, limpieza, col_buenos=None, clave="", lote_id
                                      for k, v in g.items()) + "</div></div>"
         f"<div class='card'><div class='lbl'>Top 5 más resaltantes · % de {unidad}</div>{filas_top(r['detalle'])}</div></div>")
     extras = [("Muestras", f"{r['muestras']:,}", f"{r['total']:,.0f} {unidad} evaluados")]
+    if limpieza:                     # promedio de racimos por jaba, a la vista
+        rj = pd.to_numeric(df[col_total], errors="coerce")
+        rj = rj[rj > 0]
+        extras.append(("Racimos por jaba", f"{rj.mean():.1f}" if len(rj) else "—",
+                       f"promedio · mín {rj.min():.0f} · máx {rj.max():.0f}" if len(rj) else "", AMBAR, "jaba"))
     if r.get("higiene_mala") is not None:
         extras.append(("Jabas con mala higiene", fmtp(r["higiene_mala"]), "distinto de 'Buena'",
                        ROJO_V if r["higiene_mala"] > 5 else "#fff"))

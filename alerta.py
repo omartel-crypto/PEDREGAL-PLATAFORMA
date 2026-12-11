@@ -149,7 +149,7 @@ def html_alerta(d, titulo, ocultar_vacias=True):
            f"<td>{_fmt(t['dmin'], 1, False)}</td>", param(t["param"]), barra("cond", t["cond"], "#3ec98a"),
            barra("cal", t["cal"], "#ff7f9f"), barra("plagas", t["plagas"], "#ffc12b")]
     for _, vis, _ in det:
-        tds += [f"<td>{_fmt(t[c])}</td>" for c, _ in vis]
+        tds += [f"<td{heat(c, t[c])}>{_fmt(t[c])}</td>" for c, _ in vis]      # total tambien con degradado
     cuerpo.append("<tr class='tot'>" + "".join(tds) + "</tr>")
     hoy = pd.Timestamp.now(tz="America/Lima").strftime("%d/%m/%Y %H:%M")
     nombre = "alerta_" + titulo.lower().replace("°", "").replace(" ", "_").replace("-", "").replace("__", "_")
@@ -183,9 +183,15 @@ td.db{{position:relative;text-align:right}}td.db i{{position:absolute;left:2px;t
 td.db span{{position:relative}}
 tr.tot td{{font-weight:800;border-top:2px solid #000}}td.tg{{text-align:center}}td.gt{{background:#808080;color:#fff}}
 .pie{{font-size:10.5px;color:#666;margin-top:6px}}
+/* pocos grupos: todo mas grande para que la imagen HD se lea bien */
+#hoja.grande table{{font-size:19px}}#hoja.grande td{{height:46px}}#hoja.grande td.m{{font-size:21px}}
+#hoja.grande th{{width:80px;min-width:80px;max-width:80px;height:215px}}#hoja.grande th.v span{{font-size:16px;line-height:19px;left:calc(50% + 9px)}}
+#hoja.grande th.c0{{width:68px;min-width:68px;max-width:68px}}#hoja.grande th.as0{{width:240px;min-width:240px;max-width:240px;font-size:18px}}
+#hoja.grande td.as{{max-width:240px}}#hoja.grande .top{{min-height:56px}}#hoja.grande .top h1{{font-size:36px}}
+#hoja.grande .chip{{font-size:15px;padding:10px 24px}}#hoja.grande td.db i{{top:6px;bottom:6px}}
 </style></head><body>
 <div class='bar'><button class='p' onclick='pant()'>⛶ Pantalla completa</button><button onclick='img()'>⬇ Imagen HD</button></div>
-<div id='hoja'><div class='top'><span class='chip' style='background:#ffe699'>PLAGAS</span>
+<div id='hoja' class='{"grande" if len(R) <= 8 else ""}'><div class='top'><span class='chip' style='background:#ffe699'>PLAGAS</span>
 <span class='chip' style='background:#7fe3b8'>D. CONDICIÓN</span><span class='chip' style='background:#ffc7ce'>D. CALIDAD</span>
 <h1>{escape(titulo)}</h1></div>
 <table><tr>{th}</tr>{''.join(cuerpo)}</table>
@@ -268,7 +274,7 @@ def vista_alerta(lotes_visibles, campania="", forzar=None, estado=None):
         titulo = f"{alertas[0]}° " + titulo
     titulo += f" - LOTE {lotes[0]}" if len(lotes) == 1 else (f" - LOTES {', '.join(lotes)}" if len(lotes) <= 4 else "")
     n = dd.groupby(["_dia", "_vard", "_lote", "_cuartel", "_asis"]).ngroups
-    components.html(html_alerta(dd, titulo, oc), height=min(2600, 360 + 31 * (n + 1)), scrolling=True)
+    components.html(html_alerta(dd, titulo, oc), height=(430 + 48 * (n + 1)) if n <= 8 else min(2600, 360 + 31 * (n + 1)), scrolling=True)
     if forzar is not None and estado and estado.get("corriendo"):
         import time
         time.sleep(5)

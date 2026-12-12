@@ -240,6 +240,75 @@ def _grafico_semanal(gq, dia, filas, resumen_cajas, components):
     datos = {"lab": lab, "p1": ser(p1), "p2": ser(p2), "e": ser(e, ult_e)}
     tot = {"p1": float(p1.sum()), "p2": float(p2.sum()), "e": float(e.sum())}
     components.html(_html_grafico(json.dumps(datos), tot), height=640, scrolling=False)
+    _grafico_diario(ej, components)
+
+
+DIAS_ES = ["Lu", "Ma", "Mi", "Ju", "Vi", "Sá", "Do"]
+
+
+def _grafico_diario(ej, components):
+    """Barras por dia: cajas ejecutadas en packing (dias seguidos; los dias sin packing quedan en 0)."""
+    import json
+    if not len(ej):
+        return
+    s = ej.assign(fecha=pd.to_datetime(ej["fecha"]).dt.normalize()).groupby("fecha")["cajas_eq"].sum()
+    dias = list(pd.date_range(s.index.min(), s.index.max(), freq="D"))
+    v = [round(float(s.get(d, 0)), 0) for d in dias]
+    lab = [[DIAS_ES[d.weekday()], f"{d:%d/%m}"] for d in dias]
+    trab = [x for x in v if x > 0]
+    i_max = max(range(len(v)), key=lambda i: v[i])
+    res = {"tot": sum(v), "dias": len(trab), "prom": sum(trab) / len(trab) if trab else 0,
+           "max": v[i_max], "fmax": f"{dias[i_max]:%d/%m}", "ult": v[-1], "fult": f"{dias[-1]:%d/%m}"}
+    components.html(_html_diario(json.dumps({"lab": lab, "v": v}), res), height=600, scrolling=False)
+
+
+def _html_diario(datos_json, r):
+    return f"""<!doctype html><html><head><meta charset='utf-8'>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+body{{margin:0;font-family:Inter,'Segoe UI',Arial,sans-serif;background:transparent;color:#f4ece8}}
+.bar{{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}}
+.bar button{{font:700 14px 'Segoe UI',Arial;padding:9px 16px;border-radius:10px;border:1px solid #444;background:#1e1a1b;color:#f4ece8;cursor:pointer}}
+.bar button.p{{background:#c8102e;border-color:#c8102e;color:#fff}}
+#card{{background:#141112;border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:18px 20px 14px}}
+#card:fullscreen{{border-radius:0;padding:30px;display:flex;flex-direction:column}}
+#card:fullscreen .cv{{flex:1;height:auto}}
+h2{{margin:0;font-size:18px;font-weight:900;letter-spacing:.04em}}
+.sub{{font-size:12.5px;color:#a89c97;margin:4px 0 12px}}
+.ley{{display:flex;gap:26px;flex-wrap:wrap;margin:0 0 10px;font-size:13px;color:#d8ccc6}}
+.ley b{{font-weight:900;color:#f4ece8;font-size:15px}}.ley .v{{color:#3ecf7a}}
+.ley i{{width:26px;height:0;border-top:2px dashed #ffb547;display:inline-block;vertical-align:4px;margin-right:6px}}
+.cv{{position:relative;height:400px}}
+</style></head><body>
+<div class='bar'><button class='p' onclick='pant()'>⛶ Pantalla completa</button><button onclick='img()'>⬇ Imagen HD</button></div>
+<div id='card'><h2>📦 CAJAS EJECUTADAS POR DÍA</h2>
+<div class='sub'>Ejecutado real de packing (cajas equivalentes) · los días sin packing quedan en 0</div>
+<div class='ley'><span>Total <b class='v'>{r["tot"]:,.0f}</b></span><span>Días con packing <b>{r["dias"]}</b></span>
+<span><i></i>Promedio por día trabajado <b>{r["prom"]:,.0f}</b></span><span>Día más alto <b>{r["max"]:,.0f}</b> ({r["fmax"]})</span>
+<span>Último día <b>{r["ult"]:,.0f}</b> ({r["fult"]})</span></div>
+<div class='cv'><canvas id='c'></canvas></div></div>
+<script>
+const D={datos_json}, PROM={r["prom"]:.0f};
+const etq={{id:'etq',afterDatasetsDraw(ch){{const m=ch.getDatasetMeta(0),x=ch.ctx;x.save();
+const n=D.v.length, f=n>45?10:(n>30?11:12);x.font='800 '+f+'px Inter,Segoe UI,Arial';x.fillStyle='#f4ece8';x.textAlign='center';
+const a=ch.chartArea,y=ch.scales.y.getPixelForValue(PROM);x.strokeStyle='#ffb547';x.lineWidth=2;x.setLineDash([7,5]);
+x.beginPath();x.moveTo(a.left,y);x.lineTo(a.right,y);x.stroke();x.setLineDash([]);
+m.data.forEach((b,i)=>{{const v=D.v[i];if(!v)return;x.fillText(v>=1000?(v/1000).toFixed(n>30?0:1)+'k':v,b.x,b.y-6)}});x.restore()}}}};
+const col=D.v.map((v,i)=>i==D.v.length-1?'#3ecf7a':'rgba(62,207,122,.62)');
+const ch=new Chart(document.getElementById('c'),{{type:'bar',data:{{labels:D.lab,datasets:[{{label:'Ejecutado',data:D.v,backgroundColor:col,
+  borderRadius:4,maxBarThickness:34}}]}},plugins:[etq],
+ options:{{responsive:true,maintainAspectRatio:false,layout:{{padding:{{top:22}}}},
+  plugins:{{legend:{{display:false}},tooltip:{{backgroundColor:'#1e1a1b',borderColor:'#444',borderWidth:1,padding:10,
+    callbacks:{{title:c=>c[0].label.replace(',',' '),label:c=>' '+Math.round(c.parsed.y).toLocaleString('en-US')+' cajas'}}}}}},
+  scales:{{x:{{ticks:{{color:'#bdb3ae',font:{{size:11,weight:'700'}},autoSkip:false,maxRotation:0}},grid:{{display:false}}}},
+    y:{{beginAtZero:true,ticks:{{color:'#bdb3ae',callback:v=>v>=1000?(v/1000)+'k':v}},grid:{{color:'rgba(255,255,255,.08)'}}}}}}}}}});
+async function pant(){{const e=document.getElementById('card');try{{if(document.fullscreenElement){{await document.exitFullscreen();return}}await e.requestFullscreen()}}catch(x){{}}}}
+async function img(){{if(!window.html2canvas)return;const e=document.getElementById('card');
+const c=await html2canvas(e,{{scale:3,backgroundColor:'#141112',logging:false}});
+const a=document.createElement('a');a.download='cajas_ejecutadas_por_dia.png';a.href=c.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove()}}
+document.addEventListener('fullscreenchange',()=>setTimeout(()=>ch.resize(),150));
+</script></body></html>"""
 
 
 def _html_grafico(datos_json, tot):

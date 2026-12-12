@@ -432,7 +432,7 @@ CLAVES = [("tiempo", "reloj"), ("recorrido", "mapa"), ("más lentas", "alerta"),
           ("higiene", "brillo"), ("desgrane", "bayas"), ("muestra", "lupa"), ("más defectos", "alerta"),
           ("defecto principal", "alerta"), ("defecto", "alerta"), ("plaga", "bicho"), ("condición", "alerta"),
           ("calidad lograda", "check"), ("sin defecto", "check"), ("buenos", "check"), ("calidad", "estrella"),
-          ("lotes en cosecha", "racimo"), ("días de cosecha", "reloj"), ("inicio", "calendario"), ("último", "bandera"),
+          ("lotes en cosecha", "racimo"), ("días de cosecha", "reloj"), ("días en cosecha", "reloj"), ("inicio", "calendario"), ("último", "bandera"),
           ("fin de", "bandera"), ("hectárea", "area"), ("cuartel", "cuarteles"), ("caja", "caja"),
           ("turno diurno", "sol"), ("turno nocturno", "luna"), ("raquis", "raquis"), ("rango", "balanza"),
           ("limpieza", "brillo"), ("categor", "medalla"), ("cat ", "medalla"), ("descarte", "tacho"), ("brix", "gota"),
@@ -829,8 +829,11 @@ def cabecera(vista, campania="", con_kpis=True):
     if not con_kpis:
         return
     L = tabla("limpieza")
+    dias_c, ini_c = 0, None
     if not L.empty:                       # KPIs del ultimo dia CON limpieza (otras tablas pueden ir un dia adelante)
         L = L[L["lote_id"].isin(lotes_v) & L["lote_id"].isin(list(est))]
+        fl = L["_fecha"].dropna().dt.normalize()
+        dias_c, ini_c = fl.nunique(), (fl.min() if len(fl) else None)   # dias laborados = dias con muestras de limpieza
         ultimo = L["_fecha"].max() if not L.empty else ultimo
         L = L[L["_fecha"] == ultimo]
     peor = mejor_plaga = top = des = None
@@ -845,7 +848,8 @@ def cabecera(vista, campania="", con_kpis=True):
     nom = lambda lid: f"Lote {num_lote(lid)} · {lid.split('.')[0].title()}"
     corto = lambda lid: f"L{num_lote(lid)}"
     kpis([
-        ("Lotes en cosecha", f"{len(en)}", f"de {len(est)} con registros esta campaña", ""),
+        ("Días en cosecha", f"{dias_c}", (f"desde el {ini_c:%d/%m} · solo días con muestras de limpieza"
+                                           if ini_c is not None else "sin muestras de limpieza"), ""),
         (f"Muestras del {ultimo:%d/%m}", f"{len(L):,}", f"{L['lote_id'].nunique()} lote(s) evaluados" if len(L) else "", ""),
         ("Lote con más defectos", fmtp(peor[1]["desviacion"], 2) if peor else "—", nom(peor[0]) if peor else "", ""),
         ("Defecto principal", top["defecto"] if top is not None else "—",

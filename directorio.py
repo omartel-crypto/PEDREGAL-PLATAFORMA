@@ -182,34 +182,30 @@ td.tzb{min-width:220px;width:30%}.tzt td:first-child{white-space:nowrap}.tzt td:
 .tzhd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:26px 0 8px}
 .tzh{margin:0;font-family:var(--fd);font-size:1.1rem}
 .tzbt{font:700 13px var(--ff);padding:7px 14px;border-radius:9px;border:1px solid var(--line);background:var(--track);color:var(--fg);cursor:pointer}
-.tzrec{background:#fff;color:#1f2430;border-radius:14px;padding:18px 18px 12px;border:1px solid #e7e3df;
-  font-family:Inter,"Segoe UI",system-ui,sans-serif}.tzrec.exp{border-radius:0;border:0;padding:26px}
-.tzt2{display:flex;justify-content:space-between;align-items:flex-start;margin:0 0 14px}
-.tzt2 b{display:block;font-size:1.15rem;font-weight:800;color:#1f2430}.tzt2 span{font-size:.82rem;color:#7a7f8c}
-.tzt2 i{font-style:normal;font-size:1.6rem}
-.tzrec .scroll{border:1px solid #e9e6e2;border-radius:10px;overflow:auto}
-.tzp{font-size:.82rem;border-collapse:separate;border-spacing:0;width:100%;color:#1f2430}
-.tzp td,.tzp th{white-space:nowrap;padding:9px 6px;border-bottom:1px solid #eeebe7}
-.tzp tbody tr:last-child td{border-bottom:0}
-.tzp th{background:#f7f6f4;color:#4a4f5c;border-bottom:1px solid #e3dfda}
-.tzp tr.g th.gp{text-align:center;font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:#8a5a2b;background:#fbf3e8;padding:7px}
-.tzp tr.g th.gt{color:#2f5f8a;background:#eaf2fa}
-.tzp th.tp{text-transform:none;letter-spacing:0;white-space:normal;min-width:0;vertical-align:bottom;line-height:1.2}
-.tzp th.tp b{display:block;font-size:.86rem;color:#1f2430;font-weight:800}.tzp th.tp small{display:block;font-size:.72rem;font-weight:500;color:#7a7f8c}
-.tzp th.lt{text-align:left;vertical-align:bottom;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:#4a4f5c}
-.tzp th.lt,.tzp td.lt{position:sticky;left:0;z-index:1;min-width:86px;background:#fff}
-.tzp th.lt{background:#f7f6f4}
-.tzp td.lt b{font-size:.95rem;color:#1f2430}.tzp td.lt small{display:block;color:#8a8f99;font-size:.74rem;font-weight:500}
-.tzp td.hm{font-weight:600;border-left:2px solid #fff}
-.tzp td.vac{color:#b5b0aa}
-.tzp th.tt{background:#eef4fa;color:#2f5f8a}.tzp td.tt{background:#f4f8fc;font-weight:600;color:#1f2430}
-.tzp td.tt1 b{color:#1d4f7a;font-size:.95rem}
-.tzp .tt1{border-left:2px solid #c9d9ea}
-.tzf{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-top:10px;font-size:.74rem;color:#7a7f8c}
-.tzf b{margin-left:auto;color:#a3112a;font-weight:700}
+.tzrec{background:#fff;color:#000;padding:14px 14px 10px;border:1px solid #d9d9d9;font-family:Calibri,Arial,sans-serif}
+.tzrec.exp{border:0;padding:22px}
+.tzt2{margin:0 0 10px}.tzt2 b{display:block;font-size:1.25rem;font-weight:700;color:#000}
+.tzt2 span{font-size:.85rem;color:#595959}
+.tzrec .scroll{overflow:auto}
+.tzp{font-family:Calibri,Arial,sans-serif;font-size:.95rem;border-collapse:collapse;width:100%;color:#000}
+.tzp td,.tzp th{white-space:nowrap;padding:6px 8px;border:1px solid #bfbfbf;text-align:center}
+.tzp th{background:#d9d9d9;color:#000;font-weight:700;text-transform:none;letter-spacing:0}
+.tzp tr.g th.gp{font-size:.85rem;text-transform:uppercase;background:#fce4d6;color:#000;padding:5px}
+.tzp tr.g th.gt{background:#ddebf7}
+.tzp th.tp{white-space:normal;min-width:0;vertical-align:middle;line-height:1.15}
+.tzp th.tp b{display:block;font-size:.95rem;font-weight:700}.tzp th.tp small{display:block;font-size:.8rem;font-weight:400;color:#262626}
+.tzp th.lt{vertical-align:middle;font-size:.95rem}
+.tzp th.lt,.tzp td.lt{position:sticky;left:0;z-index:1;min-width:86px;background:#fff;text-align:left}
+.tzp th.lt{background:#d9d9d9}
+.tzp td.lt b{font-size:.95rem;font-weight:700}.tzp td.lt small{display:block;color:#595959;font-size:.78rem}
+.tzp td.vac{color:#7f7f7f}
+.tzp th.tt{background:#ddebf7}.tzp td.tt{background:#fff}
+.tzp td.tt1 b{font-weight:700}
+.tzp .tt1{border-left:2px solid #000}
+.tzf{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin-top:8px;font-size:.8rem;color:#595959}
+.tzf b{margin-left:auto;color:#595959;font-weight:400}
 .tzf .esc{display:inline-flex;align-items:center;gap:6px}
-.tzf .esc .bar{display:inline-block;width:90px;height:10px;border-radius:5px;border:0;
-  background:linear-gradient(90deg,rgb(255,248,231),rgb(253,212,158),rgb(247,140,74),rgb(214,69,31))}
+.tzf .esc .bar{display:inline-block;width:80px;height:10px;border:1px solid #bfbfbf;background:linear-gradient(90deg,#fff,#f8696b)}
 .tzp tr.tot td{font-weight:800;border-top:2px solid var(--fg)}
 """
 C_CA, C_AR = "#3ecf7a", "#ffb547"          # cosecha -> acopio (verde) · acopio -> recepcion (naranja)
@@ -302,22 +298,12 @@ def _tiempos(F, T, por):
         vmax = max([v for _, g in grupos_w for _, _, n, _, _, _, _ in tr if n in g
                     for v in [g[n].mean()] if pd.notna(v)] + [1])
 
-        ESC = [(0.0, (255, 248, 231)), (0.35, (253, 212, 158)), (0.7, (247, 140, 74)), (1.0, (214, 69, 31))]
-
-        def color(x):
-            for (a0, c0), (a1, c1) in zip(ESC, ESC[1:]):
-                if x <= a1:
-                    k = (x - a0) / (a1 - a0)
-                    return tuple(round(c0[i] + (c1[i] - c0[i]) * k) for i in range(3))
-            return ESC[-1][1]
-
         def cel(v, fase=None):
             if v is None or pd.isna(v):
                 return "<td class='n vac'>—</td>"
-            x = min(1.0, max(0.0, v / vmax))
-            r_, g_, b_ = color(x)
-            tinta = "#fff" if x > 0.62 else "#3b2a1a"
-            return f"<td class='n hm' style='background:rgb({r_},{g_},{b_});color:{tinta}'>{_dur(v)}</td>"
+            x = min(1.0, max(0.0, v / vmax))              # como el formato condicional de Excel: blanco -> rojo
+            r_, g_, b_ = (round(255 + (248 - 255) * x), round(255 + (105 - 255) * x), round(255 + (107 - 255) * x))
+            return f"<td class='n' style='background:rgb({r_},{g_},{b_})'>{_dur(v)}</td>"
         cab = ("<tr class='g'><th class='lt' rowspan='2'>" + ("Variedad" if por == "variedad" else "Lote") + "</th>"
                f"<th colspan='{len(tr)}' class='gp'>Tiempo promedio por tramo (puntos)</th>"
                "<th colspan='3' class='gp gt tt1'>Totales · punto 1 → 10</th></tr><tr>"
@@ -344,9 +330,9 @@ def _tiempos(F, T, por):
                      "<button class='tzbt' onclick='tzImg()'>⬇ Imagen HD</button></div>"
                      "<div id='tzrec' class='tzrec'><div class='tzt2'><div><b>Recorrido de la jaba por "
                      + ("variedad" if por == "variedad" else "lote") + "</b><span>Trazabilidad de jabas amarillas · tiempo promedio de cada tramo</span></div>"
-                     "<i>⏱️</i></div>"
+                     "</div>"
                      f"<div class='scroll'><table class='tzp'><thead>{cab}</thead><tbody>{cuerpo_t}</tbody></table></div>"
-                     "<div class='tzf'><span class='esc'>menos tiempo <span class='bar'></span> más tiempo</span>"
+                     "<div class='tzf'><span class='esc'>menor tiempo <span class='bar'></span> mayor tiempo</span>"
                      "<span>Puntos: 1 cosecha · 9 llega a acopio · 10 sale de acopio · Totales = del punto 1 al último punto registrado de cada jaba</span>"
                      "<b>El Pedregal · Control de Calidad</b></div></div>"
                      "<script>async function tzImg(){if(!window.html2canvas)return;const e=document.getElementById('tzrec');"

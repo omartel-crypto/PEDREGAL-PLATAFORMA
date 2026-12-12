@@ -167,7 +167,7 @@ body{{margin:0;font-family:Calibri,'Segoe UI',Arial,sans-serif;background:transp
 #hoja:fullscreen{{border-radius:0;padding:24px}}
 .top{{display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}}
 .chip{{font-size:13px;font-weight:800;padding:8px 20px;border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.25)}}
-.top{{position:relative;min-height:44px}}.top h1{{position:absolute;left:0;right:0;top:4px;text-align:center;margin:0;pointer-events:none;color:#e00000;font-size:28px;font-weight:800;letter-spacing:.01em;min-width:280px}}
+.top{{position:relative;min-height:44px}}.top h1{{flex:1;text-align:center;margin:0 0 0 16px;color:#e00000;font-size:28px;font-weight:800;letter-spacing:.01em;white-space:nowrap}}
 .top small{{font-size:11px;color:#666}}
 table{{border-collapse:collapse;font-size:15px;table-layout:fixed}}
 th,td{{border:1px solid #c9c9c9;text-align:center;white-space:nowrap;overflow:hidden}}
@@ -287,9 +287,8 @@ def vista_alerta(lotes_visibles, campania="", forzar=None, estado=None):
         return st.info("No hay jabas con esos filtros.")
     lotes = sorted(dd["_lote"].unique())
     alertas = sorted(dd["_alerta"].unique())
-    titulo = "ALERTA COSECHA DESVIACIÓN"
-    if len(alertas) == 1:
-        titulo = f"{alertas[0]}° " + titulo
+    # titulo con el numero solo si se eligio UNA alerta en el filtro; si no (ninguna o varias) es el consolidado
+    titulo = f"{al[0]}° ALERTA COSECHA DESVIACIÓN" if len(al) == 1 else "CONSOLIDADO ALERTA COSECHA DESVIACIÓN"
     titulo += f" - LOTE {lotes[0]}" if len(lotes) == 1 else (f" - LOTES {', '.join(lotes)}" if len(lotes) <= 4 else "")
     n = dd.groupby(["_dia", "_vard", "_lote", "_cuartel", "_asis"]).ngroups
     components.html(html_alerta(dd, titulo, oc), height=(430 + 48 * (n + 1)) if n <= 8 else min(2600, 360 + 31 * (n + 1)), scrolling=True)

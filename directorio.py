@@ -182,16 +182,34 @@ td.tzb{min-width:220px;width:30%}.tzt td:first-child{white-space:nowrap}.tzt td:
 .tzhd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:26px 0 8px}
 .tzh{margin:0;font-family:var(--fd);font-size:1.1rem}
 .tzbt{font:700 13px var(--ff);padding:7px 14px;border-radius:9px;border:1px solid var(--line);background:var(--track);color:var(--fg);cursor:pointer}
-.tzrec{background:var(--card);padding:6px 2px}.tzrec.exp{padding:18px}
-.tzt2{font-weight:800;font-size:.95rem;margin:0 0 8px}
-.tzs{margin:8px 0 0;color:var(--mut);font-size:.78rem}
-.tzp{font-size:.82rem}.tzp td,.tzp th{white-space:nowrap;padding:7px 6px;border-bottom:1px solid var(--line)}
-.tzp td small{display:block;color:var(--mut);font-size:.72rem;font-weight:500}
-.tzp th.tp{text-transform:none;letter-spacing:0;white-space:normal;min-width:58px;vertical-align:bottom;line-height:1.15}
-.tzp th.tp b{display:block;font-size:.8rem;color:var(--fg)}.tzp th.tp small{display:block;font-size:.68rem;font-weight:600}
-.tzp th.lt,.tzp td.lt{position:sticky;left:0;background:var(--card);z-index:1;min-width:92px}
-.tzp td.tt{background:rgba(127,127,127,.10)}.tzp .tt1{border-left:2px solid var(--fg)}
-.tzp td.vac{color:var(--mut)}
+.tzrec{background:#fff;color:#1f2430;border-radius:14px;padding:18px 18px 12px;border:1px solid #e7e3df;
+  font-family:Inter,"Segoe UI",system-ui,sans-serif}.tzrec.exp{border-radius:0;border:0;padding:26px}
+.tzt2{display:flex;justify-content:space-between;align-items:flex-start;margin:0 0 14px}
+.tzt2 b{display:block;font-size:1.15rem;font-weight:800;color:#1f2430}.tzt2 span{font-size:.82rem;color:#7a7f8c}
+.tzt2 i{font-style:normal;font-size:1.6rem}
+.tzrec .scroll{border:1px solid #e9e6e2;border-radius:10px;overflow:auto}
+.tzp{font-size:.82rem;border-collapse:separate;border-spacing:0;width:100%;color:#1f2430}
+.tzp td,.tzp th{white-space:nowrap;padding:9px 6px;border-bottom:1px solid #eeebe7}
+.tzp tbody tr:last-child td{border-bottom:0}
+.tzp th{background:#f7f6f4;color:#4a4f5c;border-bottom:1px solid #e3dfda}
+.tzp tr.g th.gp{text-align:center;font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:#8a5a2b;background:#fbf3e8;padding:7px}
+.tzp tr.g th.gt{color:#2f5f8a;background:#eaf2fa}
+.tzp th.tp{text-transform:none;letter-spacing:0;white-space:normal;min-width:0;vertical-align:bottom;line-height:1.2}
+.tzp th.tp b{display:block;font-size:.86rem;color:#1f2430;font-weight:800}.tzp th.tp small{display:block;font-size:.72rem;font-weight:500;color:#7a7f8c}
+.tzp th.lt{text-align:left;vertical-align:bottom;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:#4a4f5c}
+.tzp th.lt,.tzp td.lt{position:sticky;left:0;z-index:1;min-width:86px;background:#fff}
+.tzp th.lt{background:#f7f6f4}
+.tzp td.lt b{font-size:.95rem;color:#1f2430}.tzp td.lt small{display:block;color:#8a8f99;font-size:.74rem;font-weight:500}
+.tzp td.hm{font-weight:600;border-left:2px solid #fff}
+.tzp td.vac{color:#b5b0aa}
+.tzp th.tt{background:#eef4fa;color:#2f5f8a}.tzp td.tt{background:#f4f8fc;font-weight:600;color:#1f2430}
+.tzp td.tt1 b{color:#1d4f7a;font-size:.95rem}
+.tzp .tt1{border-left:2px solid #c9d9ea}
+.tzf{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-top:10px;font-size:.74rem;color:#7a7f8c}
+.tzf b{margin-left:auto;color:#a3112a;font-weight:700}
+.tzf .esc{display:inline-flex;align-items:center;gap:6px}
+.tzf .esc .bar{display:inline-block;width:90px;height:10px;border-radius:5px;border:0;
+  background:linear-gradient(90deg,rgb(255,248,231),rgb(253,212,158),rgb(247,140,74),rgb(214,69,31))}
 .tzp tr.tot td{font-weight:800;border-top:2px solid var(--fg)}
 """
 C_CA, C_AR = "#3ecf7a", "#ffb547"          # cosecha -> acopio (verde) · acopio -> recepcion (naranja)
@@ -278,23 +296,37 @@ def _tiempos(F, T, por):
         segs = "".join(f"<div style='flex:{max(p, suma * .03):.2f};background:rgb({FC[f]})' title='{a_} → {b_} · {escape(n)}: {_dur(p)}'>"
                        f"<span>{_dur(p) if p / suma >= .07 else ''}</span></div>" for a_, b_, n, f, p, _, _ in con)
         # tabla: una fila por lote (o variedad), una columna por tramo y al final el total (promedio, minimo y maximo)
+        tr = [x for x in tr if x[1] <= 10]                 # sin "acopio a packing" (10 -> 11)
         grupos_w = [(et, w[w["lote_id"].isin(ids(r.l))]) for et, r in
                     zip(etiquetas, [r for r in F.itertuples() if (w["lote_id"].isin(ids(r.l))).any()])]
         vmax = max([v for _, g in grupos_w for _, _, n, _, _, _, _ in tr if n in g
                     for v in [g[n].mean()] if pd.notna(v)] + [1])
 
+        ESC = [(0.0, (255, 248, 231)), (0.35, (253, 212, 158)), (0.7, (247, 140, 74)), (1.0, (214, 69, 31))]
+
+        def color(x):
+            for (a0, c0), (a1, c1) in zip(ESC, ESC[1:]):
+                if x <= a1:
+                    k = (x - a0) / (a1 - a0)
+                    return tuple(round(c0[i] + (c1[i] - c0[i]) * k) for i in range(3))
+            return ESC[-1][1]
+
         def cel(v, fase=None):
             if v is None or pd.isna(v):
                 return "<td class='n vac'>—</td>"
-            al = 0.08 + 0.62 * min(1.0, v / vmax) if v >= 0.5 else 0
-            return f"<td class='n' style='background:rgba(255,138,61,{al:.2f})'>{_dur(v)}</td>"
-        cab = ("<tr><th class='lt'>" + ("Variedad" if por == "variedad" else "Lote") + "</th>"
+            x = min(1.0, max(0.0, v / vmax))
+            r_, g_, b_ = color(x)
+            tinta = "#fff" if x > 0.62 else "#3b2a1a"
+            return f"<td class='n hm' style='background:rgb({r_},{g_},{b_});color:{tinta}'>{_dur(v)}</td>"
+        cab = ("<tr class='g'><th class='lt' rowspan='2'>" + ("Variedad" if por == "variedad" else "Lote") + "</th>"
+               f"<th colspan='{len(tr)}' class='gp'>Tiempo promedio por tramo (puntos)</th>"
+               "<th colspan='3' class='gp gt tt1'>Totales · punto 1 → 10</th></tr><tr>"
                + "".join(f"<th class='n tp'><b>{a_} → {b_}</b><small>{escape(n)}</small></th>" for a_, b_, n, *_ in tr)
-               + "<th class='n tp tt tt1'><b>Total</b><small>promedio</small></th><th class='n tp tt'><b>Total</b><small>mínimo</small></th>"
-               "<th class='n tp tt'><b>Total</b><small>máximo</small></th></tr>")
+               + "<th class='n tp tt tt1'><b>Promedio</b></th><th class='n tp tt'><b>Mínimo</b></th>"
+               "<th class='n tp tt'><b>Máximo</b></th></tr>")
         # tiempo total de cada viaje: de la cosecha (punto 1) al ultimo punto que tenga registrado (11 = recepcion);
         # asi los lotes que aun no registran la llegada a recepcion igual muestran su tiempo
-        pcols = [c for c in range(1, 12) if c in w]
+        pcols = [c for c in range(1, 11) if c in w]       # hasta el punto 10 (sale de acopio)
         if 1 in w and pcols:
             ult = w[pcols].max(axis=1)
             rec = (ult - w[1]).dt.total_seconds() / 60
@@ -303,23 +335,25 @@ def _tiempos(F, T, por):
         cuerpo_t = ""
         for et, g in grupos_w:
             tt = g["_rec"].dropna() if "_rec" in g else pd.Series(dtype=float)
-            cuerpo_t += (f"<tr><td class='lt'><b>{et}</b><small>{len(g)} viajes</small></td>"
+            cuerpo_t += (f"<tr><td class='lt'><b>{et}</b><small>{len(g)} {'viaje' if len(g) == 1 else 'viajes'}</small></td>"
                          + "".join(cel(g[n].mean() if n in g else None) for _, _, n, *_ in tr)
                          + f"<td class='n tt tt1'><b>{_dur(tt.mean() if len(tt) else None)}</b></td>"
                          f"<td class='n tt'>{_dur(tt.min() if len(tt) else None)}</td><td class='n tt'>{_dur(tt.max() if len(tt) else None)}</td></tr>")
         recorrido = ("<script src='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'></script>"
                      "<div class='tzhd'><h3 class='tzh'>Recorrido de la jaba · punto por punto</h3>"
                      "<button class='tzbt' onclick='tzImg()'>⬇ Imagen HD</button></div>"
-                     "<div id='tzrec' class='tzrec'><div class='tzt2'>Tiempo promedio de cada tramo por "
-                     + ("variedad" if por == "variedad" else "lote") + "</div>"
+                     "<div id='tzrec' class='tzrec'><div class='tzt2'><div><b>Recorrido de la jaba por "
+                     + ("variedad" if por == "variedad" else "lote") + "</b><span>Trazabilidad de jabas amarillas · tiempo promedio de cada tramo</span></div>"
+                     "<i>⏱️</i></div>"
                      f"<div class='scroll'><table class='tzp'><thead>{cab}</thead><tbody>{cuerpo_t}</tbody></table></div>"
-                     "<p class='tzs'>Puntos: 1 cosecha · 9 llega a acopio · 11 llega a recepción · Total = del punto 1 al último punto "
-                     "registrado de cada jaba · más intenso = más demora</p></div>"
+                     "<div class='tzf'><span class='esc'>menos tiempo <span class='bar'></span> más tiempo</span>"
+                     "<span>Puntos: 1 cosecha · 9 llega a acopio · 10 sale de acopio · Totales = del punto 1 al último punto registrado de cada jaba</span>"
+                     "<b>El Pedregal · Control de Calidad</b></div></div>"
                      "<script>async function tzImg(){if(!window.html2canvas)return;const e=document.getElementById('tzrec');"
                      "const s=e.querySelector('.scroll');const o=s.style.overflow;s.style.overflow='visible';e.classList.add('exp');"
-                     "const W=e.scrollWidth+40;const c=await html2canvas(e,{scale:Math.max(1.6,Math.min(3,4096/W)),"
-                     "backgroundColor:getComputedStyle(document.body).backgroundColor||'#1e1a1b',logging:false,windowWidth:W});"
-                     "s.style.overflow=o;e.classList.remove('exp');const a=document.createElement('a');a.download='tiempos_por_tramo.png';"
+                     "const tw=e.querySelector('table').scrollWidth;e.style.width=(tw+60)+'px';const W=tw+100;const c=await html2canvas(e,{scale:Math.max(1.6,Math.min(3,4096/W)),"
+                     "backgroundColor:'#ffffff',logging:false,windowWidth:W});"
+                     "s.style.overflow=o;e.style.width='';e.classList.remove('exp');const a=document.createElement('a');a.download='tiempos_por_tramo.png';"
                      "a.href=c.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove()}</script>")
     ley = (f"<div class='tzl'><span><i style='background:{C_CA}'></i>Cosecha → acopio (puntos 1 → 9)</span>"
            f"<span><i style='background:{C_AR}'></i>Acopio → recepción (puntos 9 → 11)</span>"

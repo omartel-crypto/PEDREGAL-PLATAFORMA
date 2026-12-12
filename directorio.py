@@ -179,7 +179,7 @@ td.tzb{min-width:220px;width:30%}.tzt td:first-child{white-space:nowrap}.tzt td:
 .tzb .r i{display:block;height:100%}
 .tzl{display:flex;gap:16px;flex-wrap:wrap;font-size:.8rem;color:var(--mut);margin-top:10px}
 .tzl i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-.tzhd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:26px 0 8px}
+.tzhd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:26px 0 8px}.tzcard .tzhd{margin-top:0}
 .tzh{margin:0;font-family:var(--fd);font-size:1.1rem}
 .tzbt{font:700 13px var(--ff);padding:7px 14px;border-radius:9px;border:1px solid var(--line);background:var(--track);color:var(--fg);cursor:pointer}
 .tzrec{background:#fff;color:#000;padding:14px 14px 10px;border:1px solid #d9d9d9;font-family:Calibri,Arial,sans-serif}
@@ -218,11 +218,11 @@ def _tiempos(F, T, por):
     ids = lambda l: l if isinstance(l, list) else [l]
     todos = [x for l in F["l"] for x in ids(l)]
     if t is None or not len(t):
-        return ""
+        return "", ""
     t = t[t["lote_id"].isin(todos)]
     w = cc.viajes(t) if len(t) else pd.DataFrame()
     if w.empty:
-        return ""
+        return "", ""
     un_dia = w["fecha"].nunique() == 1
 
     def jornada(g):
@@ -262,7 +262,7 @@ def _tiempos(F, T, por):
         filas.append((nombre, x))
         etiquetas.append(escape(str(r.corto)) if por == "variedad" else f"Lote {escape(str(r.corto)[1:])}")
     if not filas:
-        return ""
+        return "", ""
     hrs = ("<th>1ra cosecha</th><th>Última al acopio</th>" if un_dia else "")
     head = (f"<tr><th>{'Variedad' if por == 'variedad' else 'Lote'}</th><th class='n'>Viajes</th>{hrs}"
             "<th class='n'>Cosecha → acopio</th><th class='n'>Acopio → recepción</th><th class='n'>Total</th>"
@@ -344,9 +344,9 @@ def _tiempos(F, T, por):
     ley = (f"<div class='tzl'><span><i style='background:{C_CA}'></i>Cosecha → acopio (puntos 1 → 9)</span>"
            f"<span><i style='background:{C_AR}'></i>Acopio → recepción (puntos 9 → 11)</span>"
            "<span>Jornada = de la primera jaba cosechada a la última que llega al acopio en el día</span></div>")
-    return _card("⏱️ Tiempos de cosecha", "Trazabilidad de jabas amarillas · " + ("del día" if un_dia else "promedio de las fechas elegidas"),
+    return (_card("⏱️ Tiempos de cosecha", "Trazabilidad de jabas amarillas · " + ("del día" if un_dia else "promedio de las fechas elegidas"),
                  f"<style>{CSS_TZ}</style>{tiles}<div class='scroll'><table class='tzt'><thead>{head}</thead><tbody>{cuerpo}</tbody></table></div>{ley}"
-                 f"{recorrido}")
+                 ), (f"<section class='card tzcard'>{recorrido}</section>" if recorrido else ""))
 
 
 def html_directorio(lotes, T, tema="dark", fecha_corte=None, generado="", titulo_extra="", por="lote"):
@@ -537,7 +537,8 @@ def html_directorio(lotes, T, tema="dark", fecha_corte=None, generado="", titulo
             f"<p>{escape(titulo_extra) + ' · ' if titulo_extra else ''}Campaña 2026 - 2027 · al {fc:%d/%m/%Y}</p></div>"
             f"<div class='upd'><span>Datos al</span><b>{fc:%d/%m}</b></div>"
             "</header>")
+    tz_card, tz_recorrido = _tiempos(F, T, por)          # el recorrido punto por punto va al final de la pagina
     return ("<link rel='stylesheet' href='https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap'>"
             f"<style>{CSS}</style>" + (f"<script>document.documentElement.setAttribute('data-theme','{tema}')</script>")
-            + f"<div class='w'>{head}{kpis}{avance}{_tiempos(F, T, por)}{categoria}{brix}{pesos}{limpieza}"
-            f"<div class='duo'>{calibre}{color}</div></div>")
+            + f"<div class='w'>{head}{kpis}{avance}{tz_card}{categoria}{brix}{pesos}{limpieza}"
+            f"<div class='duo'>{calibre}{color}</div>{tz_recorrido}</div>")

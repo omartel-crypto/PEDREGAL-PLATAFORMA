@@ -92,15 +92,21 @@ def html_alerta(d, titulo, ocultar_vacias=True):
     for gname, cols, color in GRUPOS:
         vis = [(c, n) for c, n in cols if not ocultar_vacias or (filas["%" + c].fillna(0) > 0).any()]
         det.append((gname, vis, color))
-    mx = {c: max([resumen(g)[c] for _, g in grp] + [0.0001]) for _, vis, _ in det for c, _ in vis}
+    # degradado como en Excel: UNA sola escala para todas las columnas de defectos de la tabla
+    # (el valor mas bajo queda blanco y el mas alto rojo), no columna por columna
     R = [(k, resumen(g)) for k, g in grp]
+    vals = [r[c] for _, r in R for _, vis, _ in det for c, _ in vis if r[c] is not None and not pd.isna(r[c])]
+    lo, hi = (min(vals), max(vals)) if vals else (0, 0)
     mbar = {k: max([r[k] for _, r in R] + [0.0001]) for k in ("cond", "cal", "plagas")}
 
     def heat(c, v):
         if not v or pd.isna(v) or v <= 0:
             return ""
-        a = 0.12 + 0.75 * min(1, v / mx[c])
-        return f" style='background:rgba(248,105,107,{a:.2f})'"
+        t = (v - lo) / (hi - lo) if hi > lo else 1.0
+        t = max(0.0, min(1.0, t))
+        if t <= 0.01:
+            return ""
+        return f" style='background:rgba(248,105,107,{0.92 * t:.2f})'"
 
     def barra(k, v, col):
         w = 0 if not v or pd.isna(v) else min(100, v / mbar[k] * 100)

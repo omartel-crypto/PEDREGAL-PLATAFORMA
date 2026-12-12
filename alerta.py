@@ -102,11 +102,8 @@ def html_alerta(d, titulo, ocultar_vacias=True):
     def heat(c, v):
         if not v or pd.isna(v) or v <= 0:
             return ""
-        t = (v - lo) / (hi - lo) if hi > lo else 1.0
-        t = max(0.0, min(1.0, t))
-        if t <= 0.01:
-            return ""
-        return f" style='background:rgba(248,105,107,{0.92 * t:.2f})'"
+        t = max(0.0, min(1.0, v / hi)) if hi > 0 else 1.0     # escala desde 0: solo el 0% queda blanco
+        return f" style='background:rgba(248,105,107,{0.14 + 0.78 * t:.2f})'"   # el minimo con valor ya lleva un poco de color
 
     def barra(k, v, col):
         w = 0 if not v or pd.isna(v) else min(100, v / mbar[k] * 100)

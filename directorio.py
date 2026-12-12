@@ -154,6 +154,106 @@ def agrupar_por_variedad(lotes):
     return sorted(out, key=lambda x: -x["cajas"])
 
 
+def _dur(m):
+    if m is None or pd.isna(m):
+        return "—"
+    m = int(round(float(m)))
+    h, mm = divmod(m, 60)
+    return f"{h} h {mm:02d} min" if h else f"{mm} min"
+
+
+def _hh(t):
+    return "—" if t is None or pd.isna(t) else f"{t:%H:%M}"
+
+
+CSS_TZ = """
+.tzk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 16px}
+@media(max-width:900px){.tzk{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tzk div{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--track)}
+.tzk span{display:block;font-size:.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.tzk b{display:block;font-family:var(--fd);font-size:clamp(1.3rem,2.4vw,1.9rem);margin:2px 0}
+.tzk small{font-size:.8rem;color:var(--mut)}
+.tzk div.pri{border-color:#3ecf7a;background:rgba(62,207,122,.12)}.tzk div.pri b{color:#3ecf7a}
+td.tzb{min-width:220px;width:30%}.tzt td:first-child{white-space:nowrap}.tzt td:first-child span{display:block}
+.tzb .r{display:flex;height:16px;border-radius:5px;overflow:hidden;background:var(--track)}
+.tzb .r i{display:block;height:100%}
+.tzl{display:flex;gap:16px;flex-wrap:wrap;font-size:.8rem;color:var(--mut);margin-top:10px}
+.tzl i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+"""
+C_CA, C_AR = "#3ecf7a", "#ffb547"          # cosecha -> acopio (verde) · acopio -> recepcion (naranja)
+
+
+def _tiempos(F, T, por):
+    """Un solo cuadro de tiempos (trazabilidad de jabas): por lote/variedad, cuanto demora la jaba
+    de la cosecha al acopio y del acopio a recepcion, y la jornada del dia (1ra cosecha -> ultima llegada al acopio)."""
+    t = T.get("traza", pd.DataFrame())
+    ids = lambda l: l if isinstance(l, list) else [l]
+    todos = [x for l in F["l"] for x in ids(l)]
+    if t is None or not len(t):
+        return ""
+    t = t[t["lote_id"].isin(todos)]
+    w = cc.viajes(t) if len(t) else pd.DataFrame()
+    if w.empty:
+        return ""
+    un_dia = w["fecha"].nunique() == 1
+
+    def jornada(g):
+        """primera jaba cosechada -> ultima jaba que llega al acopio, por dia; promedio si hay varios dias."""
+        if 1 not in g or 9 not in g:
+            return None, None, None
+        j = g.groupby("fecha").agg(a=(1, "min"), b=(9, "max"))
+        j = j.dropna()
+        if j.empty:
+            return None, None, None
+        mins = ((j["b"] - j["a"]).dt.total_seconds() / 60).clip(lower=0)
+        return mins.mean(), j["a"].iloc[0], j["b"].iloc[-1]
+
+    def res(g):
+        jm, a, b = jornada(g)
+        return {"n": len(g), "jabas": g["jaba"].nunique(), "ca": g["cos_acopio"].mean() if "cos_acopio" in g else None,
+                "ca_max": g["cos_acopio"].max() if "cos_acopio" in g else None,
+                "ar": g["acopio_rec"].mean() if "acopio_rec" in g else None,
+                "tot": g["total"].mean() if "total" in g else None, "jor": jm, "a": a, "b": b}
+
+    R = res(w)
+    sub_j = (f"de {_hh(R['a'])} a {_hh(R['b'])}" if un_dia else f"promedio por día · {w['fecha'].nunique()} días")
+    tiles = (f"<div class='tzk'><div class='pri'><span>Cosecha → acopio</span><b>{_dur(R['ca'])}</b>"
+             f"<small>promedio por jaba · máx {_dur(R['ca_max'])}</small></div>"
+             f"<div><span>Acopio → recepción</span><b>{_dur(R['ar'])}</b><small>promedio por jaba</small></div>"
+             f"<div><span>Total cosecha → recepción</span><b>{_dur(R['tot'])}</b><small>{R['n']:,} viajes · {R['jabas']:,} jabas</small></div>"
+             f"<div><span>Jornada lote → acopio</span><b>{_dur(R['jor'])}</b><small>1ra jaba cosechada → última al acopio · {sub_j}</small></div></div>")
+    filas, mx = [], 1
+    for r in F.itertuples():
+        g = w[w["lote_id"].isin(ids(r.l))]
+        if g.empty:
+            continue
+        x = res(g)
+        mx = max(mx, (x["ca"] or 0) + (x["ar"] or 0))
+        nombre = (f"<b><i class='dot' style='background:{COLV.get(r.corto, '#9a9290')}'></i>{escape(str(r.corto))}</b>"
+                  if por == "variedad" else f"<b>Lote {escape(str(r.corto)[1:])}</b><span>{escape(str(r.var))}</span>")
+        filas.append((nombre, x))
+    if not filas:
+        return ""
+    hrs = ("<th>1ra cosecha</th><th>Última al acopio</th>" if un_dia else "")
+    head = (f"<tr><th>{'Variedad' if por == 'variedad' else 'Lote'}</th><th class='n'>Viajes</th>{hrs}"
+            "<th class='n'>Cosecha → acopio</th><th class='n'>Acopio → recepción</th><th class='n'>Total</th>"
+            "<th class='n'>Jornada lote → acopio</th><th>Recorrido promedio de la jaba</th></tr>")
+    cuerpo = ""
+    for nombre, x in filas:
+        wa, wb = (x["ca"] or 0) / mx * 100, (x["ar"] or 0) / mx * 100
+        cuerpo += (f"<tr><td>{nombre}</td><td class='n'>{x['n']:,}</td>"
+                   + (f"<td>{_hh(x['a'])}</td><td>{_hh(x['b'])}</td>" if un_dia else "")
+                   + f"<td class='n'><b style='color:{C_CA}'>{_dur(x['ca'])}</b></td><td class='n'>{_dur(x['ar'])}</td>"
+                   f"<td class='n'><b>{_dur(x['tot'])}</b></td><td class='n'>{_dur(x['jor'])}</td>"
+                   f"<td class='tzb'><div class='r'><i style='width:{wa:.1f}%;background:{C_CA}' title='cosecha → acopio {_dur(x['ca'])}'></i>"
+                   f"<i style='width:{wb:.1f}%;background:{C_AR}' title='acopio → recepción {_dur(x['ar'])}'></i></div></td></tr>")
+    ley = (f"<div class='tzl'><span><i style='background:{C_CA}'></i>Cosecha → acopio (puntos 1 → 9)</span>"
+           f"<span><i style='background:{C_AR}'></i>Acopio → recepción (puntos 9 → 11)</span>"
+           "<span>Jornada = de la primera jaba cosechada a la última que llega al acopio en el día</span></div>")
+    return _card("⏱️ Tiempos de cosecha", "Trazabilidad de jabas amarillas · " + ("del día" if un_dia else "promedio de las fechas elegidas"),
+                 f"<style>{CSS_TZ}</style>{tiles}<div class='scroll'><table class='tzt'><thead>{head}</thead><tbody>{cuerpo}</tbody></table></div>{ley}")
+
+
 def html_directorio(lotes, T, tema="dark", fecha_corte=None, generado="", titulo_extra="", por="lote"):
     """lotes: lista de dicts {l, corto, fundo, var, est ('Terminada'|'En cosecha'), ini, fin, dias, ha, cajas, var_cod}.
     T: {clave: DataFrame con lote_id y _fecha} de cosecha_calc.TABLAS. por: 'lote' o 'variedad'."""
@@ -344,5 +444,5 @@ def html_directorio(lotes, T, tema="dark", fecha_corte=None, generado="", titulo
             "</header>")
     return ("<link rel='stylesheet' href='https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap'>"
             f"<style>{CSS}</style>" + (f"<script>document.documentElement.setAttribute('data-theme','{tema}')</script>")
-            + f"<div class='w'>{head}{kpis}{avance}{categoria}{brix}{pesos}{limpieza}"
+            + f"<div class='w'>{head}{kpis}{avance}{_tiempos(F, T, por)}{categoria}{brix}{pesos}{limpieza}"
             f"<div class='duo'>{calibre}{color}</div></div>")

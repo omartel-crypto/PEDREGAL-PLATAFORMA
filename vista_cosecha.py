@@ -1055,22 +1055,60 @@ def vista_directorio(lotes_visibles):
         st.info("Aún no hay lotes con cosecha.")
         return
     props = _CTX["props"]
-    L = tabla("limpieza")
+    # ---- filtro de fechas (por defecto toda la campaña); se aplica a TODO el consolidado
+    f_ini = min(e["inicio"] for e in est.values()).date()
+    f_fin = max(e["ultimo"] for e in est.values()).date()
+    c0, c1, c2 = st.columns([1.1, 3, 2.2], gap="medium")
+    por = c0.segmented_control("Ver por", ["Variedad", "Lote"], key="dir_por", default="Variedad") or "Variedad"
+    d1, d2, d3 = st.columns([2.2, 1.1, 1.1], vertical_alignment="bottom")
+    if st.session_state.get("dir_rango_pend"):
+        st.session_state["dir_fechas"] = st.session_state.pop("dir_rango_pend")
+    v = st.session_state.get("dir_fechas")
+    if not v or any(x < f_ini or x > f_fin for x in (v if isinstance(v, (list, tuple)) else [v])):
+        st.session_state["dir_fechas"] = (f_ini, f_fin)          # por defecto (o si quedo fuera de rango): toda la campaña
+    rango = d1.date_input("📅 Fechas", min_value=f_ini, max_value=f_fin, key="dir_fechas",
+                          format="DD/MM/YYYY", help="Elige un día o un rango: todo el consolidado (cajas, calidad y tiempos) "
+                                                    "se calcula solo con esas fechas")
+    d2.button("📅  Solo el último día", key="dir_ult", use_container_width=True,
+              on_click=lambda: st.session_state.update(dir_rango_pend=(f_fin, f_fin)))
+    d3.button("🗓️  Toda la campaña", key="dir_todo", use_container_width=True,
+              on_click=lambda: st.session_state.update(dir_rango_pend=(f_ini, f_fin)))
+    r = list(rango) if isinstance(rango, (list, tuple)) else [rango]
+    r1, r2 = (r[0], r[-1]) if r else (f_ini, f_fin)
+    completo = r1 <= f_ini and r2 >= f_fin
+    en_rango = lambda fechas: (fechas.dt.date >= r1) & (fechas.dt.date <= r2)
+    T = {}
+    for k in cc.TABLAS:
+        t = tabla(k)
+        T[k] = t[en_rango(t["_fecha"])] if not t.empty and "_fecha" in t else t
+    L = T["limpieza"]
+    con_datos = set()
+    for t in T.values():
+        if not t.empty and "lote_id" in t:
+            con_datos |= set(t["lote_id"].dropna())
     lotes = []
     for l, e in est.items():
         cods = [c for c in props.loc[props["lote_id"] == l, "variedad"] if c]
         cod = max(set(cods), key=cods.count) if cods else ""
-        ini = e["inicio"]
-        if not L.empty and (L["lote_id"] == l).any():
-            ini = L.loc[L["lote_id"] == l, "_fecha"].min()      # inicio real = primer dia de limpieza
         rc = resumen_cajas(l)
+        cajas = 0.0
+        if rc and len(rc["dias"]):
+            dd = rc["dias"]
+            cajas = float(dd.loc[en_rango(pd.to_datetime(dd["fecha"])), "cajas_eq"].sum())
+        if l not in con_datos and not cajas:
+            continue                                   # sin nada en esas fechas
+        fl = L.loc[L["lote_id"] == l, "_fecha"] if not L.empty else pd.Series(dtype="datetime64[ns]")
+        ini = fl.min() if len(fl) else max(e["inicio"], pd.Timestamp(r1))
+        fin = fl.max() if len(fl) else min(e["ultimo"], pd.Timestamp(r2) + pd.Timedelta(hours=23))
         lotes.append({"l": l, "corto": f"L{num_lote(l)}", "fundo": l.split(".")[0].title(),
                       "var": _CTX["VARIEDAD_NOMBRE"].get(cod, cod.title() or "—"), "var_cod": cod, "est": e["estado"],
-                      "ini": ini, "fin": e["ultimo"], "dias": e["dias"], "ha": ha_de(l), "cajas": rc["total"] if rc else 0})
+                      "ini": ini, "fin": fin, "dias": fl.dt.date.nunique() if len(fl) else e["dias"], "ha": ha_de(l),
+                      "cajas": cajas})
+    if not lotes:
+        st.info("No hay cosecha en esas fechas.")
+        return
     # filtros: primero la variedad, luego (opcional) los lotes
     vars_ = sorted({x["var"] for x in lotes})
-    c0, c1, c2 = st.columns([1.1, 3, 2.2], gap="medium")
-    por = c0.segmented_control("Ver por", ["Variedad", "Lote"], key="dir_por", default="Variedad") or "Variedad"
     vsel = c1.segmented_control("Variedad", ["Todas"] + vars_, key="dir_var", default="Todas") or "Todas"
     opciones = [x["l"] for x in sorted(lotes, key=lambda x: x["corto"]) if vsel == "Todas" or x["var"] == vsel]
     lsel = c2.multiselect("Lote", opciones, key=f"dir_lotes_{vsel}", format_func=lambda l: f"Lote {num_lote(l)}",
@@ -1079,13 +1117,14 @@ def vista_directorio(lotes_visibles):
     if not lotes:
         st.info("No hay lotes con esa variedad.")
         return
-    T = {k: tabla(k) for k in cc.TABLAS}
     corte = max(x["fin"] for x in lotes)
     extra = (vsel if vsel != "Todas" else "Todas las variedades") + (f" · {len(lotes)} lotes" if len(lotes) > 1 else f" · Lote {lotes[0]['corto'][1:]}")
+    if not completo:
+        extra += f" · {r1:%d/%m/%Y}" if r1 == r2 else f" · del {r1:%d/%m} al {r2:%d/%m/%Y}"
     n = len({x["var"] for x in lotes}) if por == "Variedad" else len(lotes)
     components.html(dr.html_directorio(lotes, T, "light" if claro() else "dark", corte, _hoy_txt(), extra,
                                        por="variedad" if por == "Variedad" else "lote"),
-                    height=2350 + 150 * n, scrolling=True)
+                    height=2800 + 190 * n, scrolling=True)
 
 
 def cajas_detalle(lote_id):

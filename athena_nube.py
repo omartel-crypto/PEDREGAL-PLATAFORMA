@@ -46,7 +46,16 @@ class CursorNube:
                         "WHERE table_schema <> 'information_schema'")
         return [_Fila(table_schem=s, table_name=t) for s, t in self._c.fetchall()]
 
+    def tablas_exactas(self, nombres):
+        """Busca solo estas tablas (mucho mas rapido que listar todo el catalogo)."""
+        lista = ", ".join("'" + n.replace("'", "") + "'" for n in nombres if n)
+        self._c.execute("SELECT table_schema, table_name FROM information_schema.tables "
+                        f"WHERE table_name IN ({lista})")
+        return {t: s for s, t in self._c.fetchall()}
+
     def columns(self, table, schema):
+        if os.environ.get("PEDREGAL_SOLO_TABLAS"):
+            return []          # rapido: las columnas salen de un SELECT ... LIMIT 1 (evita information_schema)
         self._c.execute("SELECT column_name, data_type FROM information_schema.columns "
                         f"WHERE table_schema = '{schema}' AND table_name = '{table}' ORDER BY ordinal_position")
         return [_Fila(column_name=c, type_name=t) for c, t in self._c.fetchall()]

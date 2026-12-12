@@ -126,8 +126,9 @@ def _auto_estado():
     return {"corriendo": False, "ultimo": 0.0, "ok": None, "msg": ""}
 
 
-def _auto_actualizar(forzar=False):
-    """forzar=True: baja de Athena ahora mismo (boton 'Traer datos de ahora'), sin esperar la hora."""
+def _auto_actualizar(forzar=False, solo=None, dias=None):
+    """forzar=True: baja de Athena ahora mismo (boton 'Traer datos de ahora'), sin esperar la hora.
+    solo='Cosecha', dias=2: modo rapido, solo esa tabla y los ultimos dias (la alerta solo usa limpieza)."""
     import subprocess
     import sys
     import threading
@@ -149,6 +150,8 @@ def _auto_actualizar(forzar=False):
             if os.path.exists(DB):
                 shutil.copyfile(DB, tmp)          # se trabaja en una copia: la plataforma sigue leyendo la actual
             env = dict(os.environ, PEDREGAL_DB=tmp)
+            if solo:
+                env.update(PEDREGAL_SOLO_TABLAS=solo, PEDREGAL_DIAS=str(dias or 2))
             r = subprocess.run([sys.executable, "4_extraer_tablas.py"], env=env, capture_output=True, text=True, timeout=1800)
             txt = (r.stdout or "") + (r.stderr or "")
             est["log"] = "\n".join(l for l in txt.splitlines() if l.startswith(("===", "  OK", "  !!", "!!", "Tablas", "Conexi", "  ->"))
@@ -164,7 +167,7 @@ def _auto_actualizar(forzar=False):
         finally:
             import datetime as _dt
             est["hora"] = (_dt.datetime.now(_dt.timezone.utc) - _dt.timedelta(hours=5)).strftime("%d/%m %H:%M")
-            est["ultimo"] = time.time()
+            est["ultimo"] = time.time()           # (las demas tablas igual llegan con la base de GitHub de cada hora)
             est["corriendo"] = False
             if os.path.exists(tmp):
                 try:
@@ -572,7 +575,7 @@ if SOLO == "descarte":
 if SOLO == "alerta":
     import alerta
     _hay_claves = os.name != "nt" and bool(os.environ.get("ATHENA_KEY") and os.environ.get("ATHENA_SECRET"))
-    alerta.vista_alerta(vista["lote_id"], campania, forzar=(lambda: _auto_actualizar(True)) if _hay_claves else None,
+    alerta.vista_alerta(vista["lote_id"], campania, forzar=(lambda: _auto_actualizar(True, "Cosecha", 2)) if _hay_claves else None,
                         estado=_auto_estado() if _hay_claves else None)
     st.stop()
 if modo == "Admin":

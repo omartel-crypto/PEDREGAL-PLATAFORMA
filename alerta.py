@@ -231,12 +231,12 @@ def vista_alerta(lotes_visibles, campania="", forzar=None, estado=None):
     if forzar is not None:
         corriendo = bool(estado and estado.get("corriendo"))
         if b2.button("🔄  Traer datos de ahora", use_container_width=True, disabled=corriendo,
-                     help="Baja de Pedregal lo último que llegó (2 a 5 minutos). La tabla se actualiza sola al terminar."):
+                     help="Baja de Pedregal solo la limpieza de los últimos 2 días (rápido, alrededor de 1 minuto). La tabla se actualiza sola al terminar."):
             forzar()
             st.session_state["al_esperando"] = True
             st.rerun()
         if corriendo:
-            st.info("🔄 Bajando los datos nuevos de Pedregal… (2 a 5 minutos). No cierres la página: la tabla se "
+            st.info("🔄 Bajando la limpieza de los últimos 2 días… (alrededor de 1 minuto). No cierres la página: la tabla se "
                     "actualiza sola al terminar.")
         elif st.session_state.pop("al_esperando", False) and estado:
             if estado.get("ok"):

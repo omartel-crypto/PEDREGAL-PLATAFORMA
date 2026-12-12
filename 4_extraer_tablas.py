@@ -47,7 +47,12 @@ def main():
     if cfg.empty:
         log("No hay tablas con activa = SI en config_tablas.xlsx")
         return
-    log(f"Tablas activas: {len(cfg)}")
+    # modo rapido (boton "Traer datos de ahora" de la alerta): solo algunas secciones y pocos dias
+    solo = [x.strip().lower() for x in os.environ.get("PEDREGAL_SOLO_TABLAS", "").split(",") if x.strip()]
+    if solo:
+        cfg = cfg[cfg["seccion"].str.strip().str.lower().isin(solo)]
+    dias_rapido = os.environ.get("PEDREGAL_DIAS", "").strip()
+    log(f"Tablas activas: {len(cfg)}" + (f" (rápido: {', '.join(solo)}, últimos {dias_rapido or '?'} días)" if solo else ""))
 
     from athena_nube import ConexionNube, hay_claves
     if hay_claves():                      # en la nube (GitHub): claves de Secrets, sin ODBC
@@ -57,7 +62,14 @@ def main():
         import pyodbc
         cn = pyodbc.connect(f"DSN={DSN}", autocommit=True, timeout=60)
     cur = cn.cursor()
-    en_athena = {r.table_name: r.table_schem for r in cur.tables()}
+    en_athena = {}
+    if solo and hasattr(cur, "tablas_exactas"):      # rapido: solo se pregunta por las tablas que se van a bajar
+        try:
+            en_athena = cur.tablas_exactas([t.strip() for t in cfg["tabla_athena"]])
+        except Exception as e:
+            log(f"  (busqueda rapida fallo: {e})")
+    if len(en_athena) < len(cfg):
+        en_athena = {r.table_name: r.table_schem for r in cur.tables()}
     log(f"Tablas visibles en Athena: {len(en_athena)}")
     os.makedirs("datos", exist_ok=True)
     db = duckdb.connect(DB)
@@ -95,6 +107,8 @@ def main():
                 pass
         try:
             dias = None if a.completo or not fila["dias_recarga"].strip() else int(float(fila["dias_recarga"]))
+            if dias is not None and dias_rapido:
+                dias = min(dias, int(dias_rapido))
             r = extraer(cur, db, en_athena[tabla], tabla, corto, fila["desde"].strip() or "2026-01-01",
                         fila["col_fecha"].strip() or None, dias)
         except Exception as e:  # una tabla con problemas no detiene a las demas

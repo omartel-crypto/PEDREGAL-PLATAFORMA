@@ -192,8 +192,13 @@ tr.tot td{{font-weight:800;border-top:2px solid #000}}td.tg{{text-align:center}}
 #hoja.grande th.c0{{width:68px;min-width:68px;max-width:68px}}#hoja.grande th.as0{{width:240px;min-width:240px;max-width:240px;font-size:18px}}
 #hoja.grande td.as{{max-width:240px}}#hoja.grande .top{{min-height:56px}}#hoja.grande .top h1{{font-size:36px}}
 #hoja.grande .chip{{font-size:15px;padding:10px 24px}}#hoja.grande td.db i{{top:6px;bottom:6px}}
+.bar .msg{{font:600 13px 'Segoe UI',Arial;color:#3ecf7a;align-self:center;margin-left:6px}}
+/* al exportar: numeros y textos un poco mas gruesos y negros para que se lean nitidos al compartir */
+#hoja.exp td{{color:#000;font-weight:600}}#hoja.exp tr.tot td,#hoja.exp td.m,#hoja.exp td.as,#hoja.exp td.pa{{font-weight:800}}
+#hoja.exp th.v span{{font-weight:700}}#hoja.exp td.pa.rojo{{color:#fff}}#hoja.exp td.gt{{color:#fff}}
 </style></head><body>
-<div class='bar'><button class='p' onclick='pant()'>⛶ Pantalla completa</button><button onclick='img()'>⬇ Imagen HD</button></div>
+<div class='bar'><button class='p' onclick='pant()'>⛶ Pantalla completa</button><button onclick='img()'>⬇ Imagen HD</button>
+<button id='bcp' onclick='copiar()'>📋 Copiar imagen</button><span id='msg' class='msg'></span></div>
 <div id='hoja' class='{"grande" if len(R) <= 8 else ""}'><div class='top'><span class='chip' style='background:#ffe699'>PLAGAS</span>
 <span class='chip' style='background:#7fe3b8'>D. CONDICIÓN</span><span class='chip' style='background:#ffc7ce'>D. CALIDAD</span>
 <h1>{escape(titulo)}</h1></div>
@@ -201,9 +206,19 @@ tr.tot td{{font-weight:800;border-top:2px solid #000}}td.tg{{text-align:center}}
 </div>
 <script>
 async function pant(){{const e=document.getElementById('hoja');try{{if(document.fullscreenElement){{await document.exitFullscreen();return}}await e.requestFullscreen()}}catch(x){{}}}}
-async function img(){{if(!window.html2canvas)return;const e=document.getElementById('hoja');const w=e.style.overflow;e.style.overflow='visible';
-const c=await html2canvas(e,{{scale:3,backgroundColor:'#ffffff',logging:false,windowWidth:e.scrollWidth+40}});e.style.overflow=w;
-const a=document.createElement('a');a.download='{nombre}.png';a.href=c.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove()}}
+// imagen para compartir: ~4096 px de ancho (lo maximo que WhatsApp manda en HD sin volver a achicarla) y texto mas grueso
+async function captura(){{const e=document.getElementById('hoja');const w=e.style.overflow;e.style.overflow='visible';e.classList.add('exp');
+const W=e.scrollWidth+40, s=Math.max(1.6,Math.min(3,4096/W));
+try{{return await html2canvas(e,{{scale:s,backgroundColor:'#ffffff',logging:false,windowWidth:W}})}}
+finally{{e.style.overflow=w;e.classList.remove('exp')}}}}
+function aviso(t){{const m=document.getElementById('msg');m.textContent=t;clearTimeout(window._t);window._t=setTimeout(()=>m.textContent='',6000)}}
+function bajar(c){{const a=document.createElement('a');a.download='{nombre}.png';a.href=c.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove()}}
+async function img(){{if(!window.html2canvas)return;bajar(await captura())}}
+async function copiar(){{if(!window.html2canvas)return;aviso('Preparando…');
+const pr=captura();
+try{{await navigator.clipboard.write([new ClipboardItem({{'image/png':pr.then(c=>new Promise(r=>c.toBlob(r,'image/png')))}})]);
+aviso('✅ Copiada: pégala en WhatsApp con Ctrl+V (toca HD antes de enviar)')}}
+catch(x){{bajar(await pr);aviso('Tu navegador no deja copiar aquí: se descargó la imagen')}}}}
 </script></body></html>"""
 
 

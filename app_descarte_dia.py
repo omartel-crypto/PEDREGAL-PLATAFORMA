@@ -1,4 +1,4 @@
-"""App aparte: DESCARTE POR DIA (bayas y racimos por fecha · lote · evaluador, con N° de muestras).
+"""App aparte: DESCARTE POR DIA (bayas y racimos por fecha · lote, con N° de muestras).
 Usa la misma base y la misma conexion que la plataforma (app.py).
 En Streamlit Cloud: Create app -> este mismo repo -> Main file path: app_descarte_dia.py"""
 import os

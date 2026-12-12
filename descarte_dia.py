@@ -1,5 +1,5 @@
 """App aparte: DESCARTE POR DIA. Como la tabla general de descarte (bayas y racimos), pero dia por dia:
-una fila por fecha · lote · evaluador, con el numero de muestras (jabas evaluadas).
+una fila por fecha · lote, con el numero de muestras (jabas evaluadas).
 En Streamlit Cloud: Create app -> este mismo repo -> Main file path: app_descarte_dia.py"""
 import re
 from html import escape
@@ -36,16 +36,15 @@ def _datos(lotes, tipo, dias):
     if t.empty:
         return pd.DataFrame(), [], {}
     t["_dia"] = t["_fecha"].dt.normalize()
-    t["_eva"] = t.get("meta-evaluador", pd.Series("", index=t.index)).map(evaluador)
     props = vc._CTX["props"].drop_duplicates("lote_id").set_index("lote_id")["variedad"]
     filas, grupo_de = [], {}
-    for (dia, l, ev), g in t.groupby(["_dia", "lote_id", "_eva"]):
+    for (dia, l), g in t.groupby(["_dia", "lote_id"]):
         r = cc.desviacion(g, col_t, vc.grupos(), col_b)
         if not r:
             continue
         var = props.get(l, "")
         fila = {"Dia": dia, "Fundo": l.split(".")[0].title(), "Variedad": vc._CTX["VARIEDAD_NOMBRE"].get(var, var),
-                "_color": vc._CTX["VARIEDAD_COLOR"].get(var, "#9a9a8c"), "Lote": f"{vc.num_lote(l)}", "Evaluador": ev,
+                "_color": vc._CTX["VARIEDAD_COLOR"].get(var, "#9a9a8c"), "Lote": f"{vc.num_lote(l)}",
                 "Muestras": len(g), "Buenas": r.get("buenos"), "_def": {}}
         for _, x in r["detalle"].iterrows():
             fila["_def"][x["defecto"]] = x["pct"]
@@ -61,7 +60,7 @@ def _datos(lotes, tipo, dias):
     for k in top:
         df[k] = [f["_def"].get(k, 0) for f in filas]
     df["Otros"] = [sum(v for kk, v in f["_def"].items() if kk not in top) for f in filas]
-    df = df.sort_values(["Dia", "Fundo", "Variedad", "Lote", "Evaluador"]).reset_index(drop=True)
+    df = df.sort_values(["Dia", "Fundo", "Variedad", "Lote"]).reset_index(drop=True)
     tot = {"Muestras": int(df["Muestras"].sum()), "Buenas": df["Buenas"].mean(), "Otros": df["Otros"].mean(),
            **{k: df[k].mean() for k in top}}
     return df, top, {"grupo": grupo_de, "total": tot}
@@ -80,13 +79,17 @@ def _span(df, cols):
 def _html(df, top, extra, tipo, titulo_extra):
     _, _, _, t_buenas, color, titulo, sub = TIPOS[tipo]
     gde = extra["grupo"]
-    mx = {k: (df[k].max() or 1) for k in top + ["Otros"]}
+    # degradado: UNA escala para toda la tabla, desde 0. Solo el 0% queda blanco; cualquier valor (aunque sea 0.001)
+    # ya lleva un color suave, y el valor mas alto de la tabla es el mas intenso
+    hi = max([float(df[k].max() or 0) for k in top + ["Otros"]] + [0.0])
     rgbg = {"Condición": "232,38,43", "Calidad": "245,168,0", "Plagas": "155,108,240"}
 
-    def celda(k, v):
+    def celda(k, v, b=""):
         if v is None or pd.isna(v):
             return "<td>—</td>"
-        a = 0 if not v else 0.12 + 0.6 * v / mx[k]
+        if v <= 0 or hi <= 0:
+            return f"<td>{b}{v:.1f}%</td>"
+        a = 0.14 + 0.78 * min(1.0, v / hi)
         return f"<td style='background:rgba({rgbg.get(gde.get(k), '120,120,120')},{a:.2f})'>{v:.1f}%</td>"
 
     gcols = []
@@ -97,15 +100,15 @@ def _html(df, top, extra, tipo, titulo_extra):
         else:
             gcols.append([g, 1])
     gh = lambda g: vc.GRUPO_HEX.get(g, ("#ddd", "#222"))
-    h1 = ("<tr><th colspan='6' class='gr0'>Datos generales</th><th class='gr0'></th>"
+    h1 = ("<tr><th colspan='5' class='gr0'>Datos generales</th><th class='gr0'></th>"
           + "".join(f"<th colspan='{n}' style='background:{gh(g)[0]};color:{gh(g)[1]}'>Defectos de {g.lower()}</th>" for g, n in gcols)
           + "<th class='gr0'></th></tr>")
-    h2 = ("<tr><th>Fecha</th><th>Fundo</th><th>Variedad</th><th>Lote</th><th class='ev'>Evaluador</th><th>N° muestras</th>"
+    h2 = ("<tr><th>Fecha</th><th>Fundo</th><th>Variedad</th><th>Lote</th><th>N° muestras</th>"
           f"<th class='bu'>{t_buenas}</th>"
           + "".join(f"<th style='background:{gh(gde.get(k))[0]};color:{gh(gde.get(k))[1]}'>{escape(k)}</th>" for k in top)
           + "<th>Otros</th></tr>")
     df = df.assign(_d=df["Dia"].dt.strftime("%Y-%m-%d"))
-    sp = _span(df, ["_d", "Fundo", "Variedad", "Lote"])
+    sp = _span(df, ["_d", "Fundo", "Variedad"])
     vistos = [set() for _ in sp]
     cuerpo = []
     for i, f in df.iterrows():
@@ -122,18 +125,18 @@ def _html(df, top, extra, tipo, titulo_extra):
             elif n == 2:
                 txt, cls, st_ = f["Variedad"], "va", f" style='background:{f['_color']};color:{vc._tinta(f['_color'])}'"
             else:
-                txt, cls, st_ = f["Lote"], "lo", ""
+                txt, cls, st_ = f["Variedad"], "va", f" style='background:{f['_color']};color:{vc._tinta(f['_color'])}'"
             tds.append(f"<td rowspan='{cnt[k]}' class='{cls}'{st_}>{escape(str(txt))}</td>")
         b = f["Buenas"]
-        tds += [f"<td class='ev'>{escape(f['Evaluador'])}</td>", f"<td class='mu'>{f['Muestras']}</td>",
+        tds += [f"<td class='lo'>{escape(f['Lote'])}</td>", f"<td class='mu'>{f['Muestras']}</td>",
                 f"<td class='bu'>{'—' if b is None or pd.isna(b) else f'{b:.1f}%'}</td>"]
         tds += [celda(k, f[k]) for k in top] + [celda("Otros", f["Otros"])]
         cuerpo.append("<tr>" + "".join(tds) + "</tr>")
     t = extra["total"]
     b = t["Buenas"]
-    tot = ("<tr class='tot'><td colspan='5'>Promedio</td>"
+    tot = ("<tr class='tot'><td colspan='4'>Promedio</td>"
            f"<td class='mu'>{t['Muestras']}</td><td class='bu'>{'—' if b is None or pd.isna(b) else f'{b:.1f}%'}</td>"
-           + "".join(f"<td>{t[k]:.1f}%</td>" for k in top) + f"<td>{t['Otros']:.1f}%</td></tr>")
+           + "".join(celda(k, t[k]) for k in top) + celda("Otros", t["Otros"]) + "</tr>")   # promedio tambien con degradado
     hoy = pd.Timestamp.now(tz="America/Lima").strftime("%d/%m/%Y %H:%M")
     tit = titulo + (f" · {titulo_extra}" if titulo_extra else "")
     nombre = re.sub(r"[^a-z0-9]+", "_", tit.lower().translate(str.maketrans("áéíóúñ", "aeioun"))).strip("_")
@@ -159,7 +162,7 @@ tr.tot td{{font-weight:900;border-top:2px solid #111;background:#f4f4f4}}
 <button onclick="copiar()">📋 Copiar imagen</button><span id='msg' class='msg'></span></div>
 <div id='h' class='hoja'><div class='tt'><h2>{vc._ico(tipo, 34)}{escape(tit)}</h2><span>{sub} · top {len(top)} defectos · {hoy}</span></div>
 <table>{h1}{h2}{''.join(cuerpo)}{tot}</table>
-<div class='ley'>Una fila por día · lote · evaluador · N° muestras = jabas evaluadas · Color más intenso = % más alto en esa columna ·
+<div class='ley'>Una fila por día · lote · N° muestras = jabas evaluadas · 0% en blanco, color más intenso = % más alto de la tabla ·
 Otros = suma de los demás defectos · El Pedregal · Control de Calidad</div></div>
 <script>
 async function pant(id){{const e=document.getElementById(id);try{{if(document.fullscreenElement){{await document.exitFullscreen();return}}await e.requestFullscreen()}}catch(x){{}}}}
@@ -180,19 +183,19 @@ catch(x){{bajar(await pr);aviso('Tu navegador no deja copiar aquí: se descargó
 def _excel(df, top, extra, tipo):
     import io
     t_buenas = TIPOS[tipo][3]
-    out = df[["Dia", "Fundo", "Variedad", "Lote", "Evaluador", "Muestras", "Buenas"] + top + ["Otros"]].rename(
+    out = df[["Dia", "Fundo", "Variedad", "Lote", "Muestras", "Buenas"] + top + ["Otros"]].rename(
         columns={"Dia": "Fecha", "Muestras": "N° muestras", "Buenas": t_buenas})
     out["Fecha"] = out["Fecha"].dt.date
     t = extra["total"]
-    out.loc[len(out)] = ["Promedio", "", "", "", "", t["Muestras"], t["Buenas"]] + [t[k] for k in top] + [t["Otros"]]
+    out.loc[len(out)] = ["Promedio", "", "", "", t["Muestras"], t["Buenas"]] + [t[k] for k in top] + [t["Otros"]]
     buf = io.BytesIO()
     hoja = "Bayas por dia" if tipo == "bayas" else "Racimos por dia"
     with pd.ExcelWriter(buf, engine="openpyxl") as w:
         out.to_excel(w, index=False, sheet_name=hoja)
         ws = w.sheets[hoja]
         for i, c in enumerate(out.columns, 1):
-            ws.column_dimensions[ws.cell(1, i).column_letter].width = 26 if c == "Evaluador" else max(10, min(22, len(str(c)) + 2))
-            if i >= 7:
+            ws.column_dimensions[ws.cell(1, i).column_letter].width = max(10, min(22, len(str(c)) + 2))
+            if i >= 6:
                 for r in range(2, len(out) + 2):
                     v = ws.cell(r, i).value
                     if isinstance(v, (int, float)):

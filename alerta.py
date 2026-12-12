@@ -195,7 +195,14 @@ tr.tot td{{font-weight:800;border-top:2px solid #000}}td.tg{{text-align:center}}
 .bar .msg{{font:600 13px 'Segoe UI',Arial;color:#3ecf7a;align-self:center;margin-left:6px}}
 /* al exportar: numeros y textos un poco mas gruesos y negros para que se lean nitidos al compartir */
 #hoja.exp td{{color:#000;font-weight:600}}#hoja.exp tr.tot td,#hoja.exp td.m,#hoja.exp td.as,#hoja.exp td.pa{{font-weight:800}}
-#hoja.exp th.v span{{font-weight:700}}#hoja.exp td.pa.rojo{{color:#fff}}#hoja.exp td.gt{{color:#fff}}
+#hoja.exp th.v span{{font-weight:700;font-size:18px;line-height:21px;left:calc(50% + 10px);bottom:10px}}
+/* al exportar: cabeceras y numeros mas grandes para que se lean en el celular */
+#hoja.exp th{{height:270px;width:74px;min-width:74px;max-width:74px}}#hoja.exp th.c0{{width:64px;min-width:64px;max-width:64px}}
+#hoja.exp th.as0{{width:220px;min-width:220px;max-width:220px;font-size:19px}}#hoja.exp td.as{{max-width:220px}}
+#hoja.exp table{{font-size:19px}}#hoja.exp td{{height:42px}}#hoja.exp td.m{{font-size:21px}}
+#hoja.exp .top h1{{font-size:38px}}#hoja.exp .top{{min-height:58px}}#hoja.exp .chip{{font-size:16px;padding:10px 24px}}
+#hoja.exp.grande th{{height:290px;width:84px;min-width:84px;max-width:84px}}#hoja.exp.grande th.v span{{font-size:20px;line-height:23px}}
+#hoja.exp.grande table{{font-size:21px}}#hoja.exp.grande td{{height:50px}}#hoja.exp td.pa.rojo{{color:#fff}}#hoja.exp td.gt{{color:#fff}}
 </style></head><body>
 <div class='bar'><button class='p' onclick='pant()'>⛶ Pantalla completa</button><button onclick='img()'>⬇ Imagen HD</button>
 <button id='bcp' onclick='copiar()'>📋 Copiar imagen</button><span id='msg' class='msg'></span></div>

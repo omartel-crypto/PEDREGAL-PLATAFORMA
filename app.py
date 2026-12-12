@@ -87,7 +87,8 @@ AZUL = "#7aa2ff"      # azul de % Brotacion (claro para el fondo oscuro)
 GRIS = "#a89c97"
 
 SOLO = (os.environ.get("PEDREGAL_SOLO") or str(st.query_params.get("app", ""))).lower()   # app aparte (app_descarte.py) o ?app=descarte
-st.set_page_config(page_title={"descarte": "Descarte · El Pedregal", "alerta": "Alerta cosecha · El Pedregal"}.get(SOLO, "El Pedregal"),
+st.set_page_config(page_title={"descarte": "Descarte · El Pedregal", "alerta": "Alerta cosecha · El Pedregal",
+                                       "descarte_dia": "Descarte por día · El Pedregal"}.get(SOLO, "El Pedregal"),
                    page_icon="🍇", layout="wide")
 # la pagina esta en espanol: que el navegador NO la traduzca (la traduccion automatica cambia "Packing" por "Embalaje"
 # y rompe las tablas editables con el error "removeChild ... no es hijo de este nodo")
@@ -505,7 +506,7 @@ with st.sidebar:
         + "".join(f"<circle cx='{x}' cy='{y}' r='6'/>" for x, y in [(13, 17), (24, 16), (35, 17), (18, 27), (30, 27), (12, 37),
                                                                    (24, 37), (36, 37), (18, 47), (30, 47), (24, 55)])
         + "</g></svg></div><div class='menu-t'>¿Qué quieres ver?</div>", unsafe_allow_html=True)
-    for v, (icono, desc) in ({} if SOLO in ("descarte", "alerta") else VISTAS).items():
+    for v, (icono, desc) in ({} if SOLO in ("descarte", "alerta", "descarte_dia") else VISTAS).items():
         st.button(f"{icono}  {v}", key=f"nav_{v}", on_click=ir_vista, args=(v,), use_container_width=True,
                   type="primary" if v == modo else "secondary", help=desc)
     st.markdown("<div class='menu-sep'></div>", unsafe_allow_html=True)
@@ -571,6 +572,10 @@ else:
     campania = str(pd.Timestamp.today().year)
 if SOLO == "descarte":
     vc.vista_descarte(vista["lote_id"], campania)
+    st.stop()
+if SOLO == "descarte_dia":
+    import descarte_dia
+    descarte_dia.vista(vista["lote_id"], campania)
     st.stop()
 if SOLO == "alerta":
     import alerta

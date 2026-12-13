@@ -64,15 +64,21 @@ def _api(metodo, datos=None, archivo=None):
 
 def buscar_grupo():
     """Lista los grupos donde escribieron hace poco (para sacar el TELEGRAM_CHAT_ID)."""
-    r = _api("getUpdates")
+    yo = _api("getMe").get("result", {})
+    print(f"Bot: @{yo.get('username')} (lee mensajes de grupos: {'si' if yo.get('can_read_all_group_messages') else 'solo comandos'})")
+    r = _api("getUpdates", {"allowed_updates": json.dumps(["message", "my_chat_member", "chat_member", "channel_post"])})
+    res = r.get("result", [])
+    print(f"Mensajes recibidos por el bot: {len(res)}")
     vistos = {}
-    for u in r.get("result", []):
-        m = u.get("message") or u.get("my_chat_member") or u.get("channel_post") or {}
-        ch = m.get("chat") or {}
-        if ch.get("type") in ("group", "supergroup", "channel"):
-            vistos[ch["id"]] = ch.get("title", "")
+    for u in res:
+        for k in ("message", "my_chat_member", "chat_member", "channel_post", "edited_message"):
+            ch = (u.get(k) or {}).get("chat") or {}
+            if ch:
+                print(f"  - {k}: {ch.get('type')} '{ch.get('title') or ch.get('first_name', '')}' id={ch.get('id')}")
+            if ch.get("type") in ("group", "supergroup", "channel"):
+                vistos[ch["id"]] = ch.get("title", "")
     if not vistos:
-        print("No encontre grupos. Escribe /hola en el grupo (con el bot ya agregado) y vuelve a correrlo.")
+        print(f"No encontre grupos. En el grupo escribe:  /hola@{yo.get('username')}  y vuelve a correrlo.")
     for i, t in vistos.items():
         print(f"GRUPO: {t}  ->  TELEGRAM_CHAT_ID = {i}")
 

@@ -1,0 +1,71 @@
+# Envia la ALERTA COSECHA DESVIACION (limpieza) al grupo de Telegram, una imagen por lote del dia.
+# Horas fijas (Lima): 11:00 am y 4:00 pm. Para cambiarlas, edita las lineas "cron" (UTC = Lima + 5 h).
+# Si ese dia aun no hay muestras de limpieza, no envia nada.
+name: Alerta a Telegram
+
+on:
+  schedule:
+    - cron: "5 16 * * *"     # 11:05 am Lima
+    - cron: "5 21 * * *"     # 4:05 pm Lima
+  workflow_dispatch:         # boton "Run workflow" para probar a mano
+    inputs:
+      modo:
+        description: "enviar = manda la alerta ahora · buscar-grupo = muestra el numero del grupo"
+        type: choice
+        options: [enviar, buscar-grupo]
+        default: enviar
+
+concurrency:
+  group: alerta-telegram
+  cancel-in-progress: false
+
+jobs:
+  alerta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Buscar el numero del grupo
+        if: ${{ github.event.inputs.modo == 'buscar-grupo' }}
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+        run: |
+          pip install pandas
+          python enviar_alerta_telegram.py --buscar-grupo
+
+      - name: Instalar
+        if: ${{ github.event.inputs.modo != 'buscar-grupo' }}
+        run: |
+          pip install -r requirements.txt pyathena playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Base y limpieza de los ultimos 2 dias (solo esa tabla, rapido)
+        if: ${{ github.event.inputs.modo != 'buscar-grupo' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ATHENA_KEY: ${{ secrets.ATHENA_KEY }}
+          ATHENA_SECRET: ${{ secrets.ATHENA_SECRET }}
+          ATHENA_REGION: ${{ secrets.ATHENA_REGION }}
+          ATHENA_S3: ${{ secrets.ATHENA_S3 }}
+          ATHENA_WORKGROUP: ${{ secrets.ATHENA_WORKGROUP }}
+          PEDREGAL_SOLO_TABLAS: Cosecha
+          PEDREGAL_DIAS: "2"
+        run: |
+          mkdir -p datos
+          gh release download datos -p pedregal.duckdb.gz -D datos --clobber
+          python -c "import gzip,shutil; shutil.copyfileobj(gzip.open('datos/pedregal.duckdb.gz','rb'), open('datos/pedregal.duckdb','wb'))"
+          python 4_extraer_tablas.py
+          grep -E "  OK|!!" resumen_tablas.txt || true
+
+      - name: Enviar a Telegram
+        if: ${{ github.event.inputs.modo != 'buscar-grupo' }}
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SOLO_HOY: ${{ github.event_name == 'schedule' && '1' || '0' }}   # a mano: manda el ultimo dia con muestras
+        run: python enviar_alerta_telegram.py

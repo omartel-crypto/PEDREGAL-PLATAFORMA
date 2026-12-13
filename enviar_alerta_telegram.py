@@ -31,8 +31,6 @@ _comp.v1 = _v1
 _st.components = _comp
 sys.modules.update({"streamlit": _st, "streamlit.components": _comp, "streamlit.components.v1": _v1})
 
-import duckdb  # noqa: E402
-import pandas as pd  # noqa: E402
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 os.chdir(AQUI)
@@ -42,7 +40,9 @@ LIM_ROJO = 10.0
 
 
 def _api(metodo, datos=None, archivo=None):
-    token = os.environ["TELEGRAM_TOKEN"].strip()
+    token = os.environ.get("TELEGRAM_TOKEN", "").strip()
+    if not token:
+        sys.exit("!! Falta el secret TELEGRAM_TOKEN en GitHub (Settings > Secrets and variables > Actions)")
     url = API.format(token=token, metodo=metodo)
     if archivo is None:
         body = urllib.parse.urlencode(datos or {}).encode()
@@ -79,6 +79,8 @@ def buscar_grupo():
 
 def contexto():
     """Lo mismo que arma app.py para las vistas: cuarteles del mapa, variedad y como reconocer el lote."""
+    import duckdb
+    import pandas as pd
     import vista_cosecha as vc
     from union_mapa import UnionMapa
     with open("cuarteles_pedregal.geojson", encoding="utf-8") as f:
@@ -111,6 +113,7 @@ def imagenes(dia=None):
     """[(lote, texto, html)] una alerta CONSOLIDADA por lote del dia (todas las # alerta juntas)."""
     vc = contexto()
     import alerta
+    import pandas as pd
     d0 = vc.tabla("limpieza")
     if d0.empty:
         return None, []
@@ -161,6 +164,7 @@ def main():
     if "--buscar-grupo" in sys.argv:
         return buscar_grupo()
     prueba = "--prueba" in sys.argv
+    import pandas as pd
     dia, lista = imagenes()
     if not lista:
         print("Sin muestras de limpieza: no se envia nada.")

@@ -200,7 +200,7 @@ tr.tot td{{font-weight:800;border-top:2px solid #000}}td.tg{{text-align:center}}
 #hoja.exp th{{height:270px;width:74px;min-width:74px;max-width:74px}}#hoja.exp th.c0{{width:64px;min-width:64px;max-width:64px}}
 #hoja.exp th.as0{{width:220px;min-width:220px;max-width:220px;font-size:19px}}#hoja.exp td.as{{max-width:220px}}
 #hoja.exp table{{font-size:19px}}#hoja.exp td{{height:42px}}#hoja.exp td.m{{font-size:21px}}
-#hoja.exp .top h1{{font-size:38px}}#hoja.exp .top{{min-height:58px}}#hoja.exp .chip{{font-size:16px;padding:10px 24px}}
+#hoja.exp .chip{{box-shadow:none}}#hoja.exp .top h1{{font-size:38px}}#hoja.exp .top{{min-height:58px}}#hoja.exp .chip{{font-size:16px;padding:10px 24px}}
 #hoja.exp.grande th{{height:290px;width:84px;min-width:84px;max-width:84px}}#hoja.exp.grande th.v span{{font-size:20px;line-height:23px}}
 #hoja.exp.grande table{{font-size:21px}}#hoja.exp.grande td{{height:50px}}#hoja.exp td.pa.rojo{{color:#fff}}#hoja.exp td.gt{{color:#fff}}
 </style></head><body>

@@ -39,27 +39,30 @@ API = "https://api.telegram.org/bot{token}/{metodo}"
 LIM_ROJO = 10.0
 
 
-def _api(metodo, datos=None, archivo=None):
+def _api(metodo, datos=None, archivo=None, intentos=4):
+    """Llama a Telegram. archivo = (campo, nombre, bytes, tipo). Reintenta si la conexion se corta."""
+    import time
+    import requests
     token = os.environ.get("TELEGRAM_TOKEN", "").strip()
     if not token:
         sys.exit("!! Falta el secret TELEGRAM_TOKEN en GitHub (Settings > Secrets and variables > Actions)")
     url = API.format(token=token, metodo=metodo)
-    if archivo is None:
-        body = urllib.parse.urlencode(datos or {}).encode()
-        req = urllib.request.Request(url, data=body)
-    else:                                         # multipart: foto + texto
-        borde = "----pedregal" + os.urandom(8).hex()
-        partes = []
-        for k, v in (datos or {}).items():
-            partes.append(f"--{borde}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n".encode())
-        campo, nombre, contenido = archivo
-        partes.append(f"--{borde}\r\nContent-Disposition: form-data; name=\"{campo}\"; filename=\"{nombre}\"\r\n"
-                      "Content-Type: image/png\r\n\r\n".encode() + contenido + b"\r\n")
-        partes.append(f"--{borde}--\r\n".encode())
-        req = urllib.request.Request(url, data=b"".join(partes),
-                                     headers={"Content-Type": f"multipart/form-data; boundary={borde}"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return json.loads(r.read().decode())
+    ultimo = None
+    for k in range(intentos):
+        try:
+            files = None
+            if archivo is not None:
+                campo, nombre, contenido, tipo = archivo
+                files = {campo: (nombre, contenido, tipo)}
+            r = requests.post(url, data=datos or {}, files=files, timeout=90)
+            j = r.json()
+            if j.get("ok") or r.status_code < 500:
+                return j                                  # ok, o un error de Telegram que no se arregla reintentando
+            ultimo = j
+        except Exception as e:                            # conexion cortada, tiempo agotado...
+            ultimo = {"ok": False, "description": str(e)}
+        time.sleep(3 * (k + 1))
+    return ultimo
 
 
 def buscar_grupo():
@@ -127,6 +130,9 @@ def imagenes(dia=None):
     dia = dia or dias[-1]
     d = alerta.preparar(d0[d0["_fecha"].dt.date == dia])
     d = d[d["_ok"]]
+    n = os.environ.get("ALERTA", "").strip()            # 1 = 1ra alerta (9 am), 2 = 2da alerta (12 pm); vacio = todas
+    if n:
+        d = d[d["_alerta"] == int(n)]
     out = []
     for lote, g in d.groupby("_lote"):
         r = alerta.resumen(g)
@@ -156,12 +162,16 @@ def _html2canvas():
     return _h2c["js"]
 
 
-def a_png(html_txt, pw_page):
-    """Abre la tabla en un navegador sin pantalla y saca la misma imagen HD del boton 'Imagen HD'."""
+def a_imagen(html_txt, pw_page, ancho=2560):
+    """Abre la tabla en un navegador sin pantalla y saca la imagen (como el boton 'Imagen HD', con letras grandes).
+    2560 px de ancho: es el tamano en que Telegram muestra las fotos (asi no la vuelve a achicar)."""
     html_txt = html_txt.replace(f'<script src="{H2C}"></script>', "<script>" + _html2canvas() + "</script>")
     pw_page.set_content(html_txt, wait_until="load")
     pw_page.wait_for_function("window.html2canvas !== undefined", timeout=30000)
-    data = pw_page.evaluate("async()=>{const c=await captura();return c.toDataURL('image/png')}")
+    data = pw_page.evaluate("""async(ancho)=>{const e=document.getElementById('hoja');e.style.overflow='visible';
+      e.classList.add('exp');const W=e.scrollWidth+40;
+      const c=await html2canvas(e,{scale:Math.max(1,Math.min(3,ancho/W)),backgroundColor:'#ffffff',logging:false,windowWidth:W});
+      return c.toDataURL('image/jpeg',0.93)}""", ancho)
     import base64
     return base64.b64decode(data.split(",", 1)[1])
 
@@ -185,22 +195,30 @@ def main():
     with sync_playwright() as p:
         b = p.chromium.launch()
         page = b.new_page(viewport={"width": 1800, "height": 1000})
+        fallas = 0
         for lote, texto, html_txt in lista:
-            png = a_png(html_txt, page)
-            ruta = os.path.join("alertas_png", f"alerta_lote_{lote}_{dia:%d%m}.png")
+            img = a_imagen(html_txt, page)
+            ruta = os.path.join("alertas_png", f"alerta_lote_{lote}_{dia:%d%m}.jpg")
             with open(ruta, "wb") as f:
-                f.write(png)
-            print(f"Lote {lote}: imagen lista ({len(png) // 1024} KB)")
+                f.write(img)
+            print(f"Lote {lote}: imagen lista ({len(img) // 1024} KB)")
             if prueba:
                 continue
-            # como foto (se ve directo en el chat); si Telegram la rechaza por tamano, va como documento
+            # como foto (se ve directo en el chat); si no se puede, va como documento
             r = _api("sendPhoto", {"chat_id": chat, "caption": texto, "parse_mode": "HTML"},
-                     ("photo", os.path.basename(ruta), png))
+                     ("photo", os.path.basename(ruta), img, "image/jpeg"))
             if not r.get("ok"):
+                print(f"  foto no se pudo ({r.get('description')}), la mando como documento")
                 r = _api("sendDocument", {"chat_id": chat, "caption": texto, "parse_mode": "HTML"},
-                         ("document", os.path.basename(ruta), png))
-            print("  enviada" if r.get("ok") else f"  !! no se envio: {r}")
+                         ("document", os.path.basename(ruta), img, "image/jpeg"))
+            if r.get("ok"):
+                print("  enviada")
+            else:
+                fallas += 1
+                print(f"  !! no se envio: {r.get('description')}")
         b.close()
+    if fallas:
+        sys.exit(f"!! {fallas} imagen(es) no se enviaron")
 
 
 if __name__ == "__main__":

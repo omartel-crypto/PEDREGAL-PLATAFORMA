@@ -1,12 +1,13 @@
 # Envia la ALERTA COSECHA DESVIACION (limpieza) al grupo de Telegram, una imagen por lote del dia.
-# Horas fijas (Lima): 11:00 am y 4:00 pm. Para cambiarlas, edita las lineas "cron" (UTC = Lima + 5 h).
+# Horas fijas (Lima): 9:00 am -> 1ra alerta · 12:00 pm -> 2da alerta. Para cambiarlas, edita las lineas "cron"
+# (UTC = Lima + 5 h; GitHub a veces las corre unos minutos tarde).
 # Si ese dia aun no hay muestras de limpieza, no envia nada.
 name: Alerta a Telegram
 
 on:
   schedule:
-    - cron: "5 16 * * *"     # 11:05 am Lima
-    - cron: "5 21 * * *"     # 4:05 pm Lima
+    - cron: "2 14 * * *"     # 9:02 am Lima  -> 1ra alerta
+    - cron: "2 17 * * *"     # 12:02 pm Lima -> 2da alerta
   workflow_dispatch:         # boton "Run workflow" para probar a mano
     inputs:
       modo:
@@ -14,6 +15,11 @@ on:
         type: choice
         options: [enviar, buscar-grupo]
         default: enviar
+      alerta:
+        description: "Que alerta enviar"
+        type: choice
+        options: [todas, "1", "2"]
+        default: todas
 
 concurrency:
   group: alerta-telegram
@@ -35,13 +41,13 @@ jobs:
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
         run: |
-          pip install pandas
+          pip install pandas requests
           python enviar_alerta_telegram.py --buscar-grupo
 
       - name: Instalar
         if: ${{ github.event.inputs.modo != 'buscar-grupo' }}
         run: |
-          pip install -r requirements.txt pyathena playwright
+          pip install -r requirements.txt pyathena playwright requests
           python -m playwright install --with-deps chromium
 
       - name: Base y limpieza de los ultimos 2 dias (solo esa tabla, rapido)
@@ -68,4 +74,5 @@ jobs:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           SOLO_HOY: ${{ github.event_name == 'schedule' && '1' || '0' }}   # a mano: manda el ultimo dia con muestras
+          ALERTA: ${{ github.event.schedule == '2 14 * * *' && '1' || (github.event.schedule == '2 17 * * *' && '2' || (github.event.inputs.alerta != 'todas' && github.event.inputs.alerta || '')) }}
         run: python enviar_alerta_telegram.py

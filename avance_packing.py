@@ -9,8 +9,12 @@ import pandas as pd
 DIAS = ["Lu", "Ma", "Mi", "Ju", "Vi", "Sá", "Do"]
 VAR_NOM = {"TM": "Timpson", "AL": "Allison", "RG": "Red Globe", "CC": "Cotton Candy", "CH": "Candy Hearts",
            "AC": "Autumn Crisp", "SB": "Sable Seedless", "SS": "Sable Seedless", "AP": "Applause"}
-VAR_COL = {"Timpson": "#00B050", "Allison": "#C00000", "Red Globe": "#EA0001", "Cotton Candy": "#FFFF00",
-           "Candy Hearts": "#FF00FF", "Autumn Crisp": "#92D050", "Sable Seedless": "#0D0D0D", "Applause": "#92D050"}
+VAR_COL = {"Timpson": ("#14804a", "#fff"), "Allison": ("#c62828", "#fff"), "Red Globe": ("#c2185b", "#fff"),
+           "Cotton Candy": ("#f5c518", "#3a2c00"), "Candy Hearts": ("#8e44ec", "#fff"), "Autumn Crisp": ("#7cb342", "#fff"),
+           "Sable Seedless": ("#1f2430", "#fff"), "Applause": ("#7cb342", "#fff"), "Ensayos": ("#8a919c", "#fff")}
+ICO = {"cal": "<svg viewBox='0 0 24 24' width='30' height='30' fill='none' stroke='#fff' stroke-width='2'><rect x='3' y='5' width='18' height='16' rx='2'/><path d='M3 10h18M8 3v4M16 3v4'/></svg>",
+       "obj": "<svg viewBox='0 0 24 24' width='30' height='30' fill='none' stroke='#fff' stroke-width='2'><circle cx='12' cy='12' r='9'/><circle cx='12' cy='12' r='5'/><circle cx='12' cy='12' r='1.5' fill='#fff'/></svg>",
+       "caja": "<svg viewBox='0 0 24 24' width='30' height='30' fill='none' stroke='#fff' stroke-width='2'><path d='M3 7l9-4 9 4v10l-9 4-9-4z'/><path d='M3 7l9 4 9-4M12 11v10'/></svg>"}
 
 
 def _n(x):
@@ -62,112 +66,127 @@ def html(r, nombre_prog=""):
     F, S, U = r["filas"], r["semanas"], r["ult"]
     tot, pt = r["total"], r["proy_total"]
     av = tot / pt * 100 if pt else None
-    # ---- tarjetas
-    card = lambda lab, val, sub, cls="": (f"<div class='k {cls}'><div class='l'>{lab}</div><div class='v'>{val}</div>"
-                                          f"<div class='s'>{sub}</div></div>")
-    barra = (f"<div class='av'><i style='width:{min(100, av):.1f}%'></i></div>" if av is not None else "")
+    # ---- tarjetas (sin linea de color al costado)
+    card = lambda cls, ico, lab, val, sub: (f"<div class='k'><div class='ic {cls}'>{ico}</div><div><div class='l {cls}'>{lab}</div>"
+                                            f"<div class='v {cls}'>{val}</div><div class='s'>{sub}</div></div></div>")
+    largo = 2 * 3.14159 * 40
+    lleno = largo * min(100, av or 0) / 100
+    anillo = (f"<div class='k'><div class='ring'><svg viewBox='0 0 100 100' width='92' height='92'>"
+              f"<circle cx='50' cy='50' r='40' fill='none' stroke='#e6e9ee' stroke-width='11'/>"
+              f"<circle cx='50' cy='50' r='40' fill='none' stroke='#1aa36f' stroke-width='11' stroke-linecap='round' "
+              f"stroke-dasharray='{lleno:.1f} {largo:.1f}' transform='rotate(-90 50 50)'/></svg>"
+              f"<div>{f'{av:.1f}%' if av is not None else '—'}</div></div><div style='flex:1'><div class='l verde'>Avance de campaña</div>"
+              f"<div class='s'>faltan {_n(max(0, (pt or 0) - tot))} cajas</div>"
+              f"<div class='avb'><i style='width:{min(100, av or 0):.1f}%'></i></div></div></div>")
     tarjetas = ("<div class='ks'>"
-                + card("Días de cosecha", f"{r['dias_cosecha']}", f"días con packing · al {r['fin']:%d/%m/%Y}", "rojo")
-                + card("Proyección de la campaña", _n(pt) if pt else "—", "cajas equivalentes · programa 23-Oct")
-                + card("Cajas ejecutadas", _n(tot), "cajas equivalentes en packing")
-                + card("Avance", f"{av:.1f}%" if av is not None else "—",
-                       (f"faltan {_n(max(0, pt - tot))} cajas" if pt else "") + barra, "verde")
-                + "</div>")
+                + card("rojo", ICO["cal"], "Días de cosecha", f"{r['dias_cosecha']}", f"días con packing · al {r['fin']:%d/%m/%Y}")
+                + card("azul", ICO["obj"], "Proyección de la campaña", _n(pt) if pt else "—", "cajas equivalentes · programa 23-Oct")
+                + card("verde", ICO["caja"], "Cajas ejecutadas", _n(tot), "cajas equivalentes en packing")
+                + anillo + "</div>")
     # ---- tabla
     lab_sem = []
-    for s in S:
-        s = pd.Timestamp(s)
-        fin_s = min(s + pd.Timedelta(days=6), r["ini7"] - pd.Timedelta(days=1))
-        parcial = fin_s < s + pd.Timedelta(days=6)
-        lab_sem.append(f"<b>Sem {s.isocalendar()[1]}{'*' if parcial else ''}</b><small>{s:%d/%m}–{fin_s:%d/%m}</small>")
-    h1 = ("<tr class='g'><th rowspan='2' class='lt'>Lote</th><th rowspan='2' class='vr'>Var.</th>"
+    for x in S:
+        x = pd.Timestamp(x)
+        fin_s = min(x + pd.Timedelta(days=6), r["ini7"] - pd.Timedelta(days=1))
+        parcial = fin_s < x + pd.Timedelta(days=6)
+        lab_sem.append(f"<b>Sem {x.isocalendar()[1]}{'*' if parcial else ''}</b><small>{x:%d/%m}–{fin_s:%d/%m}</small>")
+    h1 = ("<tr class='g'><th colspan='2' class='g0'></th>"
           + (f"<th colspan='{len(S)}' class='gs'>Semanas anteriores</th>" if S else "")
-          + f"<th colspan='7' class='gd'>Últimos 7 días</th><th rowspan='2' class='tt'>Total<br>ejecutado</th>"
-          "<th rowspan='2' class='gp'>Proyección<br>23-Oct</th><th rowspan='2' class='gp'>Avance</th>"
-          "<th rowspan='2' class='gp'>Estado</th></tr><tr>"
+          + "<th colspan='7' class='gd'>Últimos 7 días</th><th colspan='4' class='gr'>Resultados y proyección</th></tr>"
+          "<tr><th class='lt'>Lote</th><th class='vr'>Var.</th>"
           + "".join(f"<th class='sm'>{x}</th>" for x in lab_sem)
           + "".join(f"<th class='dd'><b>{DIAS[x.weekday()]}</b><small>{x:%d/%m}</small></th>" for x in U)
-          + "</tr>")
+          + "<th class='rr'>Total<br>ejecutado</th><th class='rr'>Proyección<br>23-Oct</th><th class='rr'>Avance %</th>"
+          "<th class='rr'>Estado</th></tr>")
 
-    def barra(p):
+    def avance(p, total=False):
         if p is None:
             return "<td class='ab'></td>"
-        w = min(100.0, p)
-        return (f"<td class='ab'><div class='bb'><i style='width:{w:.0f}%' class='{'ok' if p >= 100 else ''}'></i>"
+        ok = p >= 100                                    # llego o paso la proyeccion: verde suave; si no: rojo suave
+        return (f"<td class='ab {'si' if ok else 'no'}'><div class='abw'><div class='bb'><i style='width:{min(100.0, p):.0f}%'></i></div>"
                 f"<span>{p:.0f}%</span></div></td>")
 
     cuerpo = ""
     for f in F:
-        col = VAR_COL.get(f["var"], "#bfbfbf")
+        bg, tx = VAR_COL.get(f["var"], ("#8a919c", "#fff"))
         avl = f["total"] / f["proy"] * 100 if f["proy"] else None
         nombre = "Ensayos (282)" if f["fila"] == "Ensayos" else f"Lote {f['fila']}"
-        tinta = "#000" if col.upper() in ("#FFFF00", "#92D050", "#00B050", "#FF00FF", "#BFBFBF") else "#fff"
         est = f["est"]
         cuerpo += (f"<tr><td class='lt'>{escape(nombre)}</td>"
-                   f"<td class='vr'><span style='background:{col};color:{tinta}' title='{escape(f['var'])}'>{escape(f['cod'])}</span></td>"
-                   + "".join(f"<td class='sm'>{_n(f['sem'][s])}</td>" for s in S)
+                   f"<td class='vr'><span class='chip' style='background:{bg};color:{tx}' title='{escape(f['var'])}'>{escape(f['cod'])}</span></td>"
+                   + "".join(f"<td class='sm'>{_n(f['sem'][x])}</td>" for x in S)
                    + "".join(f"<td class='dd'>{_n(f['dia'][x])}</td>" for x in U)
-                   + f"<td class='tt'>{_n(f['total'])}</td><td class='pp'>{_n(f['proy'])}</td>" + barra(avl)
-                   + (f"<td class='es {'fin' if est == 'FIN' else 'pro'}'>{est}</td>" if est else "<td class='es'></td>")
+                   + f"<td class='rr tt'>{_n(f['total'])}</td><td class='rr'>{_n(f['proy'])}</td>" + avance(avl)
+                   + (f"<td class='rr es'><span class='pill {'fin' if est == 'FIN' else 'pro'}'>{est}</span></td>" if est else "<td class='rr es'></td>")
                    + "</tr>")
     sum_p = sum(f["proy"] or 0 for f in F)
     cuerpo += ("<tr class='tg'><td colspan='2'>Total general</td>"
-               + "".join(f"<td class='sm'>{_n(sum(f['sem'][s] for f in F))}</td>" for s in S)
-               + "".join(f"<td class='dd'>{_n(sum(f['dia'][x] for f in F))}</td>" for x in U)
-               + f"<td class='tt'>{_n(tot)}</td><td class='pp'>{_n(sum_p)}</td>"
-               + barra(tot / sum_p * 100 if sum_p else None) + "<td class='es'></td></tr>")
+               + "".join(f"<td>{_n(sum(f['sem'][x] for f in F))}</td>" for x in S)
+               + "".join(f"<td>{_n(sum(f['dia'][x] for f in F))}</td>" for x in U)
+               + f"<td class='tt'>{_n(tot)}</td><td>{_n(sum_p)}</td>"
+               + avance(tot / sum_p * 100 if sum_p else None, True) + "<td></td></tr>")
     leyenda = " · ".join(f"<b>{c}</b> {n}" for c, n in sorted({(f["cod"], f["var"]) for f in F if f["cod"] != "ENS"}))
     nota = ("* semana partida: sus últimos días están en «Últimos 7 días» · " if any("*" in x for x in lab_sem) else "")
-    titulo = f"AVANCE DE COSECHA · PACKING · {r['fin']:%d/%m/%Y}"
     return f"""<!doctype html><html><head><meta charset='utf-8'>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <style>
-body{{margin:0;background:transparent;font-family:Calibri,Arial,sans-serif}}
+body{{margin:0;background:transparent;font-family:'Segoe UI',Arial,sans-serif}}
 .bar{{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px;align-items:center}}
 .bar button{{font:700 14px 'Segoe UI',Arial;padding:9px 16px;border-radius:10px;border:1px solid #ccc;background:#fff;color:#111;cursor:pointer}}
 .bar button.p{{background:#c8102e;color:#fff;border-color:#c8102e}}.bar .msg{{font:600 13px 'Segoe UI',Arial;color:#3ecf7a}}
-#hoja{{background:#fff;color:#000;padding:18px 20px 14px;border-radius:12px;overflow:auto}}
-#hoja:fullscreen{{border-radius:0;padding:0;display:flex;align-items:flex-start;justify-content:center;overflow:hidden;background:#fff}}
-#hoja:fullscreen #lienzo{{transform-origin:top center}}
+#hoja{{background:#f5f7fa;color:#1f2430;padding:22px 24px 16px;border-radius:14px;overflow:auto}}
+#hoja:fullscreen{{border-radius:0;padding:0;display:flex;align-items:flex-start;justify-content:center;overflow:hidden}}
+#hoja:fullscreen #lienzo{{transform-origin:top center}}#hoja.exp{{border-radius:0}}
 #lienzo{{display:inline-block;min-width:100%}}
-.tit{{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}}
-.tit h1{{margin:0;background:#ff0000;color:#fff;font-size:26px;font-weight:700;padding:6px 18px;letter-spacing:.01em}}
-.tit span{{font-size:13px;color:#595959}}
-.ks{{display:grid;grid-template-columns:repeat(4,minmax(200px,1fr));gap:12px;margin-bottom:14px}}
-.k{{border:1px solid #bfbfbf;padding:10px 14px;background:#fff}}
-.k .l{{font-size:14px;font-weight:700;text-transform:uppercase;color:#404040}}
-.k .v{{font-size:40px;font-weight:700;line-height:1.1;margin:4px 0}}.k .s{{font-size:13px;color:#595959}}
-.k.rojo{{background:#ff0000;border-color:#ff0000}}.k.rojo .l,.k.rojo .v,.k.rojo .s{{color:#fff}}
-.k.verde .v{{color:#00863d}}
-.av{{height:10px;background:#e7e6e6;margin-top:6px}}.av i{{display:block;height:100%;background:#00b050}}
-table{{border-collapse:collapse;font-size:15px;width:auto;margin:0 auto}}
-th,td{{border:1px solid #bfbfbf;padding:5px 9px;text-align:right;white-space:nowrap}}
-th{{background:#d9d9d9;font-weight:700;text-align:center;vertical-align:bottom}}
-th small{{display:block;font-weight:400;font-size:12px}}th b{{display:block}}
-tr.g th.gs{{background:#2f5597;color:#fff}}th.sm{{background:#d9e1f2}}th.sm small{{color:#1f3864}}
-tr.g th.gd{{background:#c55a11;color:#fff}}th.dd{{background:#fbe5d6}}th.dd small{{color:#843c0c}}
-td.lt,th.lt{{text-align:left;font-weight:700}}
-th.vr,td.vr{{text-align:center;padding:5px 6px}}
-td.vr span{{display:inline-block;min-width:30px;font-size:12px;font-weight:700;padding:1px 5px;border:1px solid #7f7f7f}}
-th.tt{{background:#ffc000;color:#000}}td.tt{{background:#fff2cc;font-weight:700;border-left:2px solid #000;border-right:2px solid #000}}
-th.gp{{background:#548235;color:#fff}}td.pp{{color:#000}}
-td.ab{{padding:3px 6px;min-width:110px}}
-.bb{{position:relative;height:20px;background:#f2f2f2}}
-.bb i{{position:absolute;left:0;top:0;bottom:0;background:#9bd3a8}}.bb i.ok{{background:#63be7b}}
-.bb span{{position:relative;display:block;text-align:right;padding-right:4px;line-height:20px;font-weight:700}}
-td.es{{text-align:center;font-weight:700;font-size:13px}}td.es.fin{{background:#e2efda;color:#375623}}td.es.pro{{color:#c55a11}}
-tr.tg td{{background:#d9d9d9;font-weight:700;border-top:2px solid #000}}tr.tg td:first-child{{text-align:left}}
-tr.tg td.tt{{background:#ffc000}}
-.pie{{font-size:12px;color:#7f7f7f;margin-top:8px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}}
-#hoja.exp{{border-radius:0}}
+.tit h1{{margin:0;font-size:28px;font-weight:800;color:#16233b;letter-spacing:.01em}}
+.tit p{{margin:4px 0 18px;font-size:15px;color:#5b6474}}
+.ks{{display:grid;grid-template-columns:repeat(4,minmax(240px,1fr));gap:16px;margin-bottom:18px}}
+.k{{display:flex;align-items:center;gap:16px;background:#fff;border:1px solid #e3e7ee;border-radius:14px;padding:16px 20px;
+  box-shadow:0 2px 6px rgba(20,30,50,.06)}}
+.ic{{width:58px;height:58px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex:0 0 auto}}
+.ic.rojo{{background:#ef5350}}.ic.azul{{background:#3b6fe0}}.ic.verde{{background:#1aa36f}}
+.k .l{{font-size:14px;font-weight:700;text-transform:uppercase;letter-spacing:.02em}}
+.l.rojo{{color:#d32f2f}}.l.azul{{color:#2a55b8}}.l.verde{{color:#14804a}}
+.k .v{{font-size:40px;font-weight:800;line-height:1.1}}.v.rojo{{color:#d32f2f}}.v.azul{{color:#2a55b8}}.v.verde{{color:#14804a}}
+.k .s{{font-size:14px;color:#5b6474}}
+.ring{{position:relative;width:92px;height:92px;flex:0 0 auto}}.ring svg{{position:absolute;left:0;top:0}}
+.ring div{{position:absolute;left:0;top:0;width:92px;height:92px;display:flex;align-items:center;justify-content:center;
+  font-size:16px;font-weight:800;color:#14804a}}
+.avb{{height:12px;border-radius:6px;background:#e6e9ee;margin-top:10px;overflow:hidden}}.avb i{{display:block;height:100%;background:#1aa36f;border-radius:6px}}
+.tb{{background:#fff;border:1px solid #e3e7ee;border-radius:14px;overflow:hidden;box-shadow:0 2px 6px rgba(20,30,50,.06)}}
+table{{border-collapse:collapse;font-size:15px;width:100%}}
+th,td{{padding:7px 12px;text-align:right;white-space:nowrap;border-bottom:1px solid #edf0f4}}
+td+td,th+th{{border-left:1px solid #edf0f4}}
+th{{font-weight:600;text-align:center;vertical-align:bottom;color:#1f2430;background:#f1f3f6}}
+th small{{display:block;font-weight:400;font-size:12.5px}}th b{{display:block;font-weight:700}}
+tr.g th{{color:#fff;font-weight:700;font-size:14px;letter-spacing:.04em;text-transform:uppercase;padding:9px}}
+tr.g th.g0{{background:#f1f3f6}}tr.g th.gs{{background:#2f7fd1}}tr.g th.gd{{background:#e39b17}}tr.g th.gr{{background:#178a4f}}
+th.sm{{background:#e3efff}}th.sm small{{color:#3f5f8a}}th.dd{{background:#fff4d6}}th.dd b,th.dd small{{color:#8a5a00}}
+th.rr{{background:#e4f6ea}}
+td.lt,th.lt{{text-align:left}}th.lt{{font-weight:700}}td.lt{{font-weight:600}}
+th.vr,td.vr{{text-align:center}}
+.chip{{display:inline-block;min-width:34px;font-size:12px;font-weight:800;padding:2px 7px;border-radius:7px}}
+td.rr{{background:#f4fbf6}}td.tt{{font-weight:800}}
+td.ab{{min-width:170px;padding:6px 12px}}.abw{{display:flex;align-items:center;gap:8px;justify-content:flex-end}}
+td.ab .bb{{display:block;flex:0 0 104px;width:104px;height:9px;border-radius:5px;background:#e3e7ee}}
+td.ab .bb i{{display:block;height:9px;border-radius:5px}}td.ab span{{display:block;width:48px;text-align:right;font-weight:700;font-size:14px}}
+td.ab.no{{background:#fde8e8}}td.ab.no i{{background:#e57373}}td.ab.no span{{color:#c62828}}
+td.ab.si{{background:#dff5e6}}td.ab.si i{{background:#1aa36f}}td.ab.si span{{color:#14804a}}
+td.es{{text-align:center}}
+.pill{{display:inline-block;font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;color:#fff;letter-spacing:.02em}}
+.pill.fin{{background:#178a4f}}.pill.pro{{background:#e39b17}}
+tr.tg td{{background:#1f2a3a;color:#fff;font-weight:800;border-top:3px solid #e39b17;border-left-color:#2e3b50}}
+tr.tg td:first-child{{text-align:left}}tr.tg td.tt{{background:#178a4f}}
+tr.tg td.ab{{background:#1f2a3a}}tr.tg td.ab .bb{{background:#3a475c}}tr.tg td.ab span{{color:#fff}}
+.pie{{font-size:12.5px;color:#7a8291;margin-top:10px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}}
 </style></head><body>
 <div class='bar'><button class='p' onclick='pant()'>⛶ Pantalla completa</button><button onclick='img()'>⬇ Imagen HD</button>
 <button onclick='copiar()'>📋 Copiar imagen</button><span id='msg' class='msg'></span></div>
 <div id='hoja'><div id='lienzo'>
-<div class='tit'><h1>{escape(titulo)}</h1><span>Cajas equivalentes · Excel diario de packing · proyección {escape(nombre_prog)}</span></div>
+<div class='tit'><h1>REPORTE DE COSECHA Y PACKING</h1><p>Monitoreo de avance y proyección de campaña · actualizado al {r['fin']:%d/%m/%Y}</p></div>
 {tarjetas}
-<table>{h1}{cuerpo}</table>
-<div class='pie'><span>{nota}{leyenda} · Avance = ejecutado ÷ proyección 23-Oct del lote · FIN = cosecha terminada</span>
+<div class='tb'><table>{h1}{cuerpo}</table></div>
+<div class='pie'><span>{nota}{leyenda} · Avance = ejecutado ÷ proyección 23-Oct del lote (verde: llegó o pasó · rojo: aún no llega)</span>
 <span>El Pedregal · Control de Calidad</span></div>
 </div></div>
 <script>
@@ -178,9 +197,9 @@ async function pant(){{const e=document.getElementById('hoja');try{{if(document.
 document.addEventListener('fullscreenchange',()=>setTimeout(ajustar,100));window.addEventListener('resize',()=>setTimeout(ajustar,100));
 async function captura(){{const e=document.getElementById('hoja');const w=e.style.overflow;e.style.overflow='visible';e.classList.add('exp');
 const W=e.scrollWidth+40,s=Math.max(1.6,Math.min(3,4096/W));
-try{{return await html2canvas(e,{{scale:s,backgroundColor:'#ffffff',logging:false,windowWidth:W}})}}finally{{e.style.overflow=w;e.classList.remove('exp')}}}}
+try{{return await html2canvas(e,{{scale:s,backgroundColor:'#f5f7fa',logging:false,windowWidth:W}})}}finally{{e.style.overflow=w;e.classList.remove('exp')}}}}
 function aviso(t){{const m=document.getElementById('msg');m.textContent=t;clearTimeout(window._t);window._t=setTimeout(()=>m.textContent='',6000)}}
-function bajar(c){{const a=document.createElement('a');a.download='avance_cosecha_{r['fin']:%d%m}.png';a.href=c.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove()}}
+function bajar(c){{const a=document.createElement('a');a.download='reporte_cosecha_packing_{r['fin']:%d%m}.png';a.href=c.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove()}}
 async function img(){{if(!window.html2canvas)return;bajar(await captura())}}
 async function copiar(){{if(!window.html2canvas)return;aviso('Preparando…');const pr=captura();
 try{{await navigator.clipboard.write([new ClipboardItem({{'image/png':pr.then(c=>new Promise(r=>c.toBlob(r,'image/png')))}})]);aviso('✅ Copiada: pégala con Ctrl+V')}}

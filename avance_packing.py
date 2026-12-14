@@ -6,15 +6,17 @@ from html import escape
 
 import pandas as pd
 
+N_SEM = 4                 # semanas que se ven una por una (antes de los ultimos 7 dias)
 DIAS = ["Lu", "Ma", "Mi", "Ju", "Vi", "Sá", "Do"]
 VAR_NOM = {"TM": "Timpson", "AL": "Allison", "RG": "Red Globe", "CC": "Cotton Candy", "CH": "Candy Hearts",
            "AC": "Autumn Crisp", "SB": "Sable Seedless", "SS": "Sable Seedless", "AP": "Applause"}
 VAR_COL = {"Timpson": ("#14804a", "#fff"), "Allison": ("#c62828", "#fff"), "Red Globe": ("#c2185b", "#fff"),
            "Cotton Candy": ("#f5c518", "#3a2c00"), "Candy Hearts": ("#8e44ec", "#fff"), "Autumn Crisp": ("#7cb342", "#fff"),
            "Sable Seedless": ("#1f2430", "#fff"), "Applause": ("#7cb342", "#fff"), "Ensayos": ("#8a919c", "#fff")}
-ICO = {"cal": "<svg viewBox='0 0 24 24' width='30' height='30' fill='none' stroke='#fff' stroke-width='2'><rect x='3' y='5' width='18' height='16' rx='2'/><path d='M3 10h18M8 3v4M16 3v4'/></svg>",
-       "obj": "<svg viewBox='0 0 24 24' width='30' height='30' fill='none' stroke='#fff' stroke-width='2'><circle cx='12' cy='12' r='9'/><circle cx='12' cy='12' r='5'/><circle cx='12' cy='12' r='1.5' fill='#fff'/></svg>",
-       "caja": "<svg viewBox='0 0 24 24' width='30' height='30' fill='none' stroke='#fff' stroke-width='2'><path d='M3 7l9-4 9 4v10l-9 4-9-4z'/><path d='M3 7l9 4 9-4M12 11v10'/></svg>"}
+ICO = {"cal": "<svg viewBox='0 0 24 24' width='22' height='22' fill='none' stroke='#fff' stroke-width='2'><rect x='3' y='5' width='18' height='16' rx='2'/><path d='M3 10h18M8 3v4M16 3v4'/></svg>",
+       "obj": "<svg viewBox='0 0 24 24' width='22' height='22' fill='none' stroke='#fff' stroke-width='2'><circle cx='12' cy='12' r='9'/><circle cx='12' cy='12' r='5'/><circle cx='12' cy='12' r='1.5' fill='#fff'/></svg>",
+       "av": "<svg viewBox='0 0 24 24' width='22' height='22' fill='none' stroke='#fff' stroke-width='2.2'><path d='M4 19V9M10 19V5M16 19v-7M22 19H2'/></svg>",
+       "caja": "<svg viewBox='0 0 24 24' width='22' height='22' fill='none' stroke='#fff' stroke-width='2'><path d='M3 7l9-4 9 4v10l-9 4-9-4z'/><path d='M3 7l9 4 9-4M12 11v10'/></svg>"}
 
 
 def _n(x):
@@ -38,7 +40,11 @@ def datos(d, prog=None, estado=None):
     lunes = lambda f: f - pd.to_timedelta(f.dt.weekday, unit="D")
     antes = d[d["fecha"] < ini7].copy()
     antes["_sem"] = lunes(antes["fecha"])
-    semanas = sorted(antes["_sem"].unique()) if len(antes) else []
+    todas = sorted(antes["_sem"].unique()) if len(antes) else []
+    viejas, semanas = todas[:-N_SEM], todas[-N_SEM:]      # la tabla no crece: las semanas viejas van juntas en una columna
+    antes["_sem"] = antes["_sem"].where(~antes["_sem"].isin(viejas), "ANT")
+    if viejas:
+        semanas = ["ANT"] + semanas
     filas = []
     for fila, g in d.groupby("_fila"):
         cods = g["variedad"].dropna().astype(str).str.strip()
@@ -57,7 +63,7 @@ def datos(d, prog=None, estado=None):
             r["proy"] = float(p.sum()) if len(p) else None
         filas.append(r)
     filas.sort(key=lambda r: (r["fila"] == "Ensayos", r["fila"]))
-    return {"filas": filas, "semanas": semanas, "ult": ult, "fin": fin, "ini7": ini7,
+    return {"filas": filas, "semanas": semanas, "viejas": viejas, "ult": ult, "fin": fin, "ini7": ini7,
             "dias_cosecha": d["fecha"].nunique(), "total": d["cajas_eq"].sum(),
             "proy_total": float(prog["total"].sum()) if prog is not None else None}
 
@@ -66,26 +72,26 @@ def html(r, nombre_prog=""):
     F, S, U = r["filas"], r["semanas"], r["ult"]
     tot, pt = r["total"], r["proy_total"]
     av = tot / pt * 100 if pt else None
-    # ---- tarjetas (sin linea de color al costado)
-    card = lambda cls, ico, lab, val, sub: (f"<div class='k'><div class='ic {cls}'>{ico}</div><div><div class='l {cls}'>{lab}</div>"
-                                            f"<div class='v {cls}'>{val}</div><div class='s'>{sub}</div></div></div>")
-    largo = 2 * 3.14159 * 40
-    lleno = largo * min(100, av or 0) / 100
-    anillo = (f"<div class='k'><div class='ring'><svg viewBox='0 0 100 100' width='92' height='92'>"
-              f"<circle cx='50' cy='50' r='40' fill='none' stroke='#e6e9ee' stroke-width='11'/>"
-              f"<circle cx='50' cy='50' r='40' fill='none' stroke='#1aa36f' stroke-width='11' stroke-linecap='round' "
-              f"stroke-dasharray='{lleno:.1f} {largo:.1f}' transform='rotate(-90 50 50)'/></svg>"
-              f"<div>{f'{av:.1f}%' if av is not None else '—'}</div></div><div style='flex:1'><div class='l verde'>Avance de campaña</div>"
-              f"<div class='s'>faltan {_n(max(0, (pt or 0) - tot))} cajas</div>"
-              f"<div class='avb'><i style='width:{min(100, av or 0):.1f}%'></i></div></div></div>")
+    # ---- tarjetas: todo centrado, numero grande; el avance con su barra
+    card = lambda cls, ico, lab, val, sub, extra="": (
+        f"<div class='k'><div class='l {cls}'><span class='ic {cls}'>{ico}</span>{lab}</div>"
+        f"<div class='v {cls}'>{val}</div><div class='s'>{sub}</div>{extra}</div>")
+    barra_av = (f"<div class='avb'><i style='width:{min(100, av or 0):.1f}%'></i></div>")
     tarjetas = ("<div class='ks'>"
                 + card("rojo", ICO["cal"], "Días de cosecha", f"{r['dias_cosecha']}", f"días con packing · al {r['fin']:%d/%m/%Y}")
                 + card("azul", ICO["obj"], "Proyección de la campaña", _n(pt) if pt else "—", "cajas equivalentes · programa 23-Oct")
                 + card("verde", ICO["caja"], "Cajas ejecutadas", _n(tot), "cajas equivalentes en packing")
-                + anillo + "</div>")
+                + card("verde", ICO["av"], "Avance de campaña", f"{av:.1f}%" if av is not None else "—",
+                       f"faltan {_n(max(0, (pt or 0) - tot))} cajas", barra_av)
+                + "</div>")
     # ---- tabla
     lab_sem = []
     for x in S:
+        if x == "ANT":
+            v = [pd.Timestamp(w) for w in r["viejas"]]
+            a_, b_ = v[0].isocalendar()[1], v[-1].isocalendar()[1]
+            lab_sem.append(f"<b>Acumulado</b><small>Sem {a_}" + (f"–{b_}" if b_ != a_ else "") + "</small>")
+            continue
         x = pd.Timestamp(x)
         fin_s = min(x + pd.Timedelta(days=6), r["ini7"] - pd.Timedelta(days=1))
         parcial = fin_s < x + pd.Timedelta(days=6)
@@ -94,7 +100,7 @@ def html(r, nombre_prog=""):
           + (f"<th colspan='{len(S)}' class='gs'>Semanas anteriores</th>" if S else "")
           + "<th colspan='7' class='gd'>Últimos 7 días</th><th colspan='4' class='gr'>Resultados y proyección</th></tr>"
           "<tr><th class='lt'>Lote</th><th class='vr'>Var.</th>"
-          + "".join(f"<th class='sm'>{x}</th>" for x in lab_sem)
+          + "".join(f"<th class='sm{' ant' if k == 'ANT' else ''}'>{x}</th>" for k, x in zip(S, lab_sem))
           + "".join(f"<th class='dd'><b>{DIAS[x.weekday()]}</b><small>{x:%d/%m}</small></th>" for x in U)
           + "<th class='rr'>Total<br>ejecutado</th><th class='rr'>Proyección<br>23-Oct</th><th class='rr'>Avance %</th>"
           "<th class='rr'>Estado</th></tr>")
@@ -117,7 +123,7 @@ def html(r, nombre_prog=""):
                    + "".join(f"<td class='sm'>{_n(f['sem'][x])}</td>" for x in S)
                    + "".join(f"<td class='dd'>{_n(f['dia'][x])}</td>" for x in U)
                    + f"<td class='rr tt'>{_n(f['total'])}</td><td class='rr'>{_n(f['proy'])}</td>" + avance(avl)
-                   + (f"<td class='rr es'><span class='pill {'fin' if est == 'FIN' else 'pro'}'>{est}</span></td>" if est else "<td class='rr es'></td>")
+                   + (f"<td class='rr es {'fin' if est == 'FIN' else 'pro'}'><i></i>{'Terminado' if est == 'FIN' else 'En proceso'}</td>" if est else "<td class='rr es'></td>")
                    + "</tr>")
     sum_p = sum(f["proy"] or 0 for f in F)
     cuerpo += ("<tr class='tg'><td colspan='2'>Total general</td>"
@@ -140,19 +146,16 @@ body{{margin:0;background:transparent;font-family:'Segoe UI',Arial,sans-serif}}
 #lienzo{{display:inline-block;min-width:100%}}
 .tit h1{{margin:0;font-size:28px;font-weight:800;color:#16233b;letter-spacing:.01em}}
 .tit p{{margin:4px 0 18px;font-size:15px;color:#5b6474}}
-.ks{{display:grid;grid-template-columns:repeat(4,minmax(240px,1fr));gap:16px;margin-bottom:18px}}
-.k{{display:flex;align-items:center;gap:16px;background:#fff;border:1px solid #e3e7ee;border-radius:14px;padding:16px 20px;
-  box-shadow:0 2px 6px rgba(20,30,50,.06)}}
-.ic{{width:58px;height:58px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex:0 0 auto}}
+.ks{{display:grid;grid-template-columns:repeat(4,minmax(230px,1fr));gap:16px;margin-bottom:18px}}
+.k{{background:#fff;border:1px solid #e3e7ee;border-radius:14px;padding:16px 18px 18px;text-align:center;
+  box-shadow:0 2px 6px rgba(20,30,50,.06);display:flex;flex-direction:column;align-items:center;justify-content:center}}
+.k .l{{display:flex;align-items:center;justify-content:center;gap:9px;font-size:15px;font-weight:700;text-transform:uppercase;letter-spacing:.03em}}
+.ic{{width:34px;height:34px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center}}
 .ic.rojo{{background:#ef5350}}.ic.azul{{background:#3b6fe0}}.ic.verde{{background:#1aa36f}}
-.k .l{{font-size:14px;font-weight:700;text-transform:uppercase;letter-spacing:.02em}}
 .l.rojo{{color:#d32f2f}}.l.azul{{color:#2a55b8}}.l.verde{{color:#14804a}}
-.k .v{{font-size:40px;font-weight:800;line-height:1.1}}.v.rojo{{color:#d32f2f}}.v.azul{{color:#2a55b8}}.v.verde{{color:#14804a}}
-.k .s{{font-size:14px;color:#5b6474}}
-.ring{{position:relative;width:92px;height:92px;flex:0 0 auto}}.ring svg{{position:absolute;left:0;top:0}}
-.ring div{{position:absolute;left:0;top:0;width:92px;height:92px;display:flex;align-items:center;justify-content:center;
-  font-size:16px;font-weight:800;color:#14804a}}
-.avb{{height:12px;border-radius:6px;background:#e6e9ee;margin-top:10px;overflow:hidden}}.avb i{{display:block;height:100%;background:#1aa36f;border-radius:6px}}
+.k .v{{font-size:52px;font-weight:800;line-height:1.1;margin:8px 0 2px}}.v.rojo{{color:#d32f2f}}.v.azul{{color:#2a55b8}}.v.verde{{color:#14804a}}
+.k .s{{font-size:14.5px;color:#5b6474}}
+.avb{{width:86%;height:12px;border-radius:6px;background:#e6e9ee;margin-top:10px}}.avb i{{display:block;height:12px;background:#1aa36f;border-radius:6px}}
 .tb{{background:#fff;border:1px solid #e3e7ee;border-radius:14px;overflow:hidden;box-shadow:0 2px 6px rgba(20,30,50,.06)}}
 table{{border-collapse:collapse;font-size:15px;width:100%}}
 th,td{{padding:7px 12px;text-align:right;white-space:nowrap;border-bottom:1px solid #edf0f4}}
@@ -161,7 +164,7 @@ th{{font-weight:600;text-align:center;vertical-align:bottom;color:#1f2430;backgr
 th small{{display:block;font-weight:400;font-size:12.5px}}th b{{display:block;font-weight:700}}
 tr.g th{{color:#fff;font-weight:700;font-size:14px;letter-spacing:.04em;text-transform:uppercase;padding:9px}}
 tr.g th.g0{{background:#f1f3f6}}tr.g th.gs{{background:#2f7fd1}}tr.g th.gd{{background:#e39b17}}tr.g th.gr{{background:#178a4f}}
-th.sm{{background:#e3efff}}th.sm small{{color:#3f5f8a}}th.dd{{background:#fff4d6}}th.dd b,th.dd small{{color:#8a5a00}}
+th.sm{{background:#e3efff}}th.sm.ant{{background:#d2e3fb}}th.sm small{{color:#3f5f8a}}th.dd{{background:#fff4d6}}th.dd b,th.dd small{{color:#8a5a00}}
 th.rr{{background:#e4f6ea}}
 td.lt,th.lt{{text-align:left}}th.lt{{font-weight:700}}td.lt{{font-weight:600}}
 th.vr,td.vr{{text-align:center}}
@@ -173,8 +176,8 @@ td.ab .bb i{{display:block;height:9px;border-radius:5px}}td.ab span{{display:blo
 td.ab.no{{background:#fde8e8}}td.ab.no i{{background:#e57373}}td.ab.no span{{color:#c62828}}
 td.ab.si{{background:#dff5e6}}td.ab.si i{{background:#1aa36f}}td.ab.si span{{color:#14804a}}
 td.es{{text-align:center}}
-.pill{{display:inline-block;font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;color:#fff;letter-spacing:.02em}}
-.pill.fin{{background:#178a4f}}.pill.pro{{background:#e39b17}}
+td.es{{text-align:left;font-weight:600;font-size:14px}}td.es i{{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:1px}}
+td.es.fin{{color:#14804a}}td.es.fin i{{background:#1aa36f}}td.es.pro{{color:#b26a00}}td.es.pro i{{background:#e39b17}}
 tr.tg td{{background:#1f2a3a;color:#fff;font-weight:800;border-top:3px solid #e39b17;border-left-color:#2e3b50}}
 tr.tg td:first-child{{text-align:left}}tr.tg td.tt{{background:#178a4f}}
 tr.tg td.ab{{background:#1f2a3a}}tr.tg td.ab .bb{{background:#3a475c}}tr.tg td.ab span{{color:#fff}}

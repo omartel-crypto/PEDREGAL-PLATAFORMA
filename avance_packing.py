@@ -21,6 +21,26 @@ CSS_BANDA = """.banda{display:grid;grid-template-columns:auto minmax(0,1fr) auto
 .banda .der b{font-size:30px;font-weight:800}"""
 
 
+CSS_KPI = """.ks{display:grid;grid-template-columns:repeat(4,minmax(330px,1fr));gap:16px;margin-bottom:18px}
+.k{position:relative;overflow:hidden;display:flex;align-items:center;gap:16px;color:#fff;border-radius:14px;padding:18px 22px;
+  background:linear-gradient(120deg,#6e0e1c 0%,#9b1326 60%,#b3172c 100%);box-shadow:0 6px 16px rgba(110,14,28,.22)}
+.k:after{content:'';position:absolute;right:-30px;top:-30px;width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,.07)}
+.k .v{font-size:46px;font-weight:800;line-height:1;white-space:nowrap;letter-spacing:-.01em;flex:0 0 auto}
+.k .v.largo{font-size:38px}
+.k .t{border-left:1px solid rgba(255,255,255,.35);padding-left:16px;min-width:0;flex:1;position:relative;z-index:1}.k .d{white-space:nowrap}
+.k .l{font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:.04em}
+.k .d{font-size:16px;font-weight:800;color:#ffd54f;margin-top:4px}.k .s{font-size:13.5px;opacity:.9;margin-top:2px}
+.k .avb{height:8px;border-radius:4px;background:rgba(255,255,255,.25);margin-top:8px;width:100%;max-width:170px}
+.k .avb i{display:block;height:8px;border-radius:4px;background:#7ee2a8}"""
+
+
+def _kpi(valor, etiqueta, destacado="", sub="", extra=""):
+    largo = " largo" if len(str(valor)) > 7 else ""         # numeros largos (1,149,579) un poco mas chicos
+    return (f"<div class='k'><div class='v{largo}'>{valor}</div><div class='t'><div class='l'>{escape(etiqueta)}</div>"
+            + (f"<div class='d'>{destacado}</div>" if destacado else "") + (f"<div class='s'>{sub}</div>" if sub else "")
+            + f"{extra}</div></div>")
+
+
 def _banda(titulo, sub, et, val):
     return (f"<div class='banda'><div class='mk'><div><div class='wm'>Pedregal</div><div class='tg'>the fruit company</div></div>{UVA}</div>"
             f"<div class='ttl'><h1>{escape(titulo)}</h1><div class='sub'>{escape(sub)}</div></div>"
@@ -93,17 +113,15 @@ def html(r, nombre_prog=""):
     F, S, U = r["filas"], r["semanas"], r["ult"]
     tot, pt = r["total"], r["proy_total"]
     av = tot / pt * 100 if pt else None
-    # ---- tarjetas: todo centrado, numero grande; el avance con su barra
-    card = lambda cls, ico, lab, val, sub, extra="": (
-        f"<div class='k'><div class='l {cls}'><span class='ic {cls}'>{ico}</span>{lab}</div>"
-        f"<div class='v {cls}'>{val}</div><div class='s'>{sub}</div>{extra}</div>")
-    barra_av = (f"<div class='avb'><i style='width:{min(100, av or 0):.1f}%'></i></div>")
+    # ---- tarjetas (estilo de los reportes Power BI de Pedregal)
+    barra_av = f"<div class='avb'><i style='width:{min(100, av or 0):.1f}%'></i></div>"
     tarjetas = ("<div class='ks'>"
-                + card("rojo", ICO["cal"], "Días de cosecha", f"{r['dias_cosecha']}", f"días con packing · al {r['fin']:%d/%m/%Y}")
-                + card("azul", ICO["obj"], "Proyección de la campaña", _n(pt) if pt else "—", "cajas equivalentes · programa 23-Oct")
-                + card("verde", ICO["caja"], "Cajas ejecutadas", _n(tot), "cajas equivalentes en packing")
-                + card("verde", ICO["av"], "Avance de campaña", f"{av:.1f}%" if av is not None else "—",
-                       f"faltan {_n(max(0, (pt or 0) - tot))} cajas", barra_av)
+                + _kpi(f"{r['dias_cosecha']}", "Días de cosecha", "días con packing", f"al {r['fin']:%d/%m/%Y}")
+                + _kpi(_n(pt) if pt else "—", "Proyección campaña", "programa 23-Oct", "cajas equivalentes")
+                + _kpi(_n(tot), "Cajas ejecutadas", f"+{_n(sum(f['dia'][U[-1]] for f in F))} el {U[-1]:%d/%m}",
+                       "cajas equivalentes")
+                + _kpi(f"{av:.1f}%" if av is not None else "—", "Avance de campaña",
+                       f"faltan {_n(max(0, (pt or 0) - tot))}", "cajas por cosechar", barra_av)
                 + "</div>")
     # ---- tabla
     lab_sem = []
@@ -166,17 +184,9 @@ body{{margin:0;background:transparent;font-family:'Segoe UI',Arial,sans-serif}}
 #hoja:fullscreen #lienzo{{transform-origin:top center}}#hoja.exp{{border-radius:0}}
 #lienzo{{display:inline-block;min-width:100%}}
 {CSS_BANDA}
-.ks{{display:grid;grid-template-columns:repeat(4,minmax(230px,1fr));gap:16px;margin-bottom:18px}}
-.k{{background:#fff;border:1px solid #e3e7ee;border-radius:14px;padding:16px 18px 18px;text-align:center;
-  box-shadow:0 2px 6px rgba(20,30,50,.06);display:flex;flex-direction:column;align-items:center;justify-content:center}}
-.k .l{{display:flex;align-items:center;justify-content:center;gap:9px;font-size:15px;font-weight:700;text-transform:uppercase;letter-spacing:.03em}}
-.ic{{width:34px;height:34px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center}}
-.ic{{background:#a3112a}}.k .l{{color:#8e1023}}
-.k .v{{font-size:52px;font-weight:800;line-height:1.1;margin:8px 0 2px}}.k .v{{color:#1f2430}}.k:last-child .v{{color:#14804a}}
-.k .s{{font-size:14.5px;color:#5b6474}}
-.avb{{width:86%;height:12px;border-radius:6px;background:#e6e9ee;margin-top:10px}}.avb i{{display:block;height:12px;background:#1aa36f;border-radius:6px}}
+{CSS_KPI}
 .tb{{background:#fff;border:1px solid #e3e7ee;border-radius:14px;overflow:hidden;box-shadow:0 2px 6px rgba(20,30,50,.06)}}
-table{{border-collapse:collapse;font-size:15px;width:100%}}
+table{{border-collapse:collapse;font-size:16px;width:100%;color:#14171f}}
 th,td{{padding:7px 12px;text-align:right;white-space:nowrap;border-bottom:1px solid #edf0f4}}
 td+td,th+th{{border-left:1px solid #edf0f4}}
 th{{font-weight:600;text-align:center;vertical-align:bottom;color:#1f2430;background:#f1f3f6}}
@@ -341,6 +351,16 @@ def html_resumen(x):
     ft = "".join(f"<tr><td class='lt'>{escape(t['nom'])}</td><td class='n'>{_n(t['ejec'])}</td><td class='n'>{_n(t['proy'])}</td>"
                  f"{_av_td(t['ejec'], t['proy'])}{_est_td(t['estado'])}</tr>" for t in x["tb"])
     tt = f"<tr class='tg'><td>Total test block</td><td class='n tt'>{_n(tbe)}</td><td class='n'>{_n(tbp)}</td>{_av_td(tbe, tbp)}<td></td></tr>"
+    nfin = sum(1 for f in x["lotes"] if f["est"] == "FIN")
+    vtop = max(x["variedades"], key=lambda v: v["ejec"]) if x["variedades"] else None
+    kpis = ("<div class='ks'>"
+            + _kpi(_n(ve), "Cajas ejecutadas", f"de {_n(vp)}", "proyectadas")
+            + _kpi(f"{ve / vp * 100:.1f}%" if vp else "—", "Avance de campaña", f"faltan {_n(max(0, vp - ve))}", "cajas por cosechar",
+                   f"<div class='avb'><i style='width:{min(100, ve / vp * 100 if vp else 0):.1f}%'></i></div>")
+            + _kpi(f"{len(x['lotes'])}", "Lotes cosechados", f"{nfin} terminados", f"{len(x['lotes']) - nfin} en proceso")
+            + (_kpi(f"{vtop['ejec'] / ve * 100:.0f}%" if ve else "—", "Variedad principal", escape(vtop["var"]),
+                    f"{_n(vtop['ejec'])} cajas") if vtop else "")
+            + "</div>")
     t3 = tabla("Test block · lote 282", "<th class='lt'>Ensayo</th><th>Cajas eq.</th><th>Proyección</th><th>Avance</th><th class='lt'>Estado</th>", ft, tt)
     return f"""<!doctype html><html><head><meta charset='utf-8'>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -354,11 +374,12 @@ body{{margin:0;background:transparent;font-family:'Segoe UI',Arial,sans-serif}}
 #hoja:fullscreen #lienzo{{transform-origin:top center}}#hoja.exp{{border-radius:0}}
 #lienzo{{display:inline-block;min-width:100%}}
 {CSS_BANDA}
+{CSS_KPI}
 .cols{{display:grid;grid-template-columns:auto auto;gap:18px;align-items:start;justify-content:start}}
 .der{{display:flex;flex-direction:column;gap:18px}}
 .tb{{background:#fff;border:1px solid #e3e7ee;border-radius:14px;overflow:hidden;box-shadow:0 2px 6px rgba(20,30,50,.06)}}
 .th{{background:#a3112a;color:#fff;font-weight:800;font-size:15px;letter-spacing:.04em;text-transform:uppercase;padding:10px 14px}}
-table{{border-collapse:collapse;font-size:15.5px;width:100%}}
+table{{border-collapse:collapse;font-size:16.5px;width:100%;color:#14171f}}
 th,td{{padding:7px 12px;white-space:nowrap;border-bottom:1px solid #edf0f4;text-align:right}}
 th{{background:#f6eef0;font-weight:700;text-align:center}}th.lt,td.lt{{text-align:left}}td.lt{{font-weight:600}}
 th.vr,td.vr{{text-align:center}}
@@ -380,6 +401,7 @@ tr.tg td.ab{{background:#5e0d18}}tr.tg td.ab .bb{{background:#86303c}}tr.tg td.a
 <button onclick='copiar()'>📋 Copiar imagen</button><span id='msg' class='msg'></span></div>
 <div id='hoja'><div id='lienzo'>
 {_banda("Avance por lote, variedad y test block", "Cajas equivalentes vs proyección 23-Oct · en verde: llegó o pasó su proyección", "Hasta", f"{x['fin']:%d/%m/%Y}")}
+{kpis}
 <div class='cols'>{t1}<div class='der'>{t2}{t3}</div></div>
 <div class='pie'><span>Test block: FN = Sugra 49 · RR = Sugra 53 · S2 = Sugra 62 · S6 = Sugra 60 · SE = Sugra 63</span>
 <span>El Pedregal · Control de Calidad</span></div>

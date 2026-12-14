@@ -298,8 +298,7 @@ def _est_td(est):
 
 def html_resumen(x):
     def chip(var, cod):
-        bg, tx = VAR_COL.get(var, ("#8a919c", "#fff"))
-        return f"<span class='chip' style='background:{bg};color:{tx}'>{escape(cod)}</span>"
+        return f"<span class='chip'>{escape(cod)}</span>"           # sin colores: solo el codigo
 
     def tabla(titulo, cab, filas, total):
         return (f"<div class='tb'><div class='th'>{titulo}</div><table><tr>{cab}</tr>{filas}{total}</table></div>")
@@ -341,25 +340,25 @@ body{{margin:0;background:transparent;font-family:'Segoe UI',Arial,sans-serif}}
 .tit{{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:16px}}
 .tit h1{{margin:0;font-size:28px;font-weight:800;color:#16233b}}.tit p{{margin:4px 0 0;font-size:15px;color:#5b6474}}
 .tit .f{{background:#e53935;color:#fff;font-size:26px;font-weight:800;padding:8px 26px;border-radius:10px}}
-.cols{{display:grid;grid-template-columns:auto auto;gap:18px;align-items:start;justify-content:center}}
+.cols{{display:grid;grid-template-columns:auto auto;gap:18px;align-items:start;justify-content:start}}
 .der{{display:flex;flex-direction:column;gap:18px}}
 .tb{{background:#fff;border:1px solid #e3e7ee;border-radius:14px;overflow:hidden;box-shadow:0 2px 6px rgba(20,30,50,.06)}}
-.th{{background:#178a4f;color:#fff;font-weight:800;font-size:15px;letter-spacing:.04em;text-transform:uppercase;padding:9px 14px}}
-.der .tb:first-child .th{{background:#2f7fd1}}.der .tb:last-child .th{{background:#e39b17}}
+.th{{background:#fff;color:#16233b;font-weight:800;font-size:16px;letter-spacing:.03em;text-transform:uppercase;padding:11px 14px;
+  border-bottom:2px solid #16233b}}
 table{{border-collapse:collapse;font-size:15.5px;width:100%}}
 th,td{{padding:7px 12px;white-space:nowrap;border-bottom:1px solid #edf0f4;text-align:right}}
 th{{background:#f1f3f6;font-weight:700;text-align:center}}th.lt,td.lt{{text-align:left}}td.lt{{font-weight:600}}
 th.vr,td.vr{{text-align:center}}
-.chip{{display:inline-block;min-width:34px;font-size:12px;font-weight:800;padding:2px 7px;border-radius:7px}}
+.chip{{display:inline-block;min-width:30px;font-size:12.5px;font-weight:700;color:#5b6474}}
 td.n{{font-variant-numeric:tabular-nums}}
 td.ab{{min-width:160px;padding:6px 12px}}.abw{{display:flex;align-items:center;gap:8px;justify-content:flex-end}}
 td.ab .bb{{display:block;flex:0 0 96px;width:96px;height:9px;border-radius:5px;background:#e3e7ee}}
 td.ab .bb i{{display:block;height:9px;border-radius:5px}}td.ab span{{display:block;width:48px;text-align:right;font-weight:700;font-size:14px}}
-td.ab.no{{background:#fde8e8}}td.ab.no i{{background:#e57373}}td.ab.no span{{color:#c62828}}
-td.ab.si{{background:#dff5e6}}td.ab.si i{{background:#1aa36f}}td.ab.si span{{color:#14804a}}
-td.es{{text-align:left;font-weight:600;font-size:14px}}td.es i{{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:1px;background:#b9bfc9}}
-td.es.fin{{color:#14804a}}td.es.fin i{{background:#1aa36f}}td.es.pro{{color:#b26a00}}td.es.pro i{{background:#e39b17}}td.es.ini{{color:#7a8291}}
-tr.tg td{{background:#1f2a3a;color:#fff;font-weight:800;font-size:17px;padding:10px 12px;border-top:3px solid #e39b17}}
+td.ab.no i{{background:#9aa5b5}}td.ab.no span{{color:#1f2430}}
+td.ab.si{{background:#e3f5e9}}td.ab.si i{{background:#1aa36f}}td.ab.si span{{color:#14804a}}
+td.es{{text-align:left;font-size:14px;color:#5b6474}}td.es i{{display:none}}
+td.es.fin{{color:#1f2430;font-weight:700}}td.es.ini{{color:#a0a6b0}}
+tr.tg td{{background:#1f2a3a;color:#fff;font-weight:800;font-size:17px;padding:10px 12px}}
 tr.tg td:first-child{{text-align:left}}tr.tg td.tt{{background:#e53935;font-size:19px}}
 tr.tg td.ab{{background:#1f2a3a}}tr.tg td.ab .bb{{background:#3a475c}}tr.tg td.ab span{{color:#fff}}
 .pie{{font-size:12.5px;color:#7a8291;margin-top:12px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}}
@@ -368,7 +367,7 @@ tr.tg td.ab{{background:#1f2a3a}}tr.tg td.ab .bb{{background:#3a475c}}tr.tg td.a
 <button onclick='copiar()'>📋 Copiar imagen</button><span id='msg' class='msg'></span></div>
 <div id='hoja'><div id='lienzo'>
 <div class='tit'><div><h1>AVANCE POR LOTE, VARIEDAD Y TEST BLOCK</h1>
-<p>Cajas equivalentes en packing vs proyección 23-Oct · avance rojo: aún no llega · verde: llegó o pasó</p></div>
+<p>Cajas equivalentes en packing vs proyección 23-Oct · en verde los que ya llegaron o pasaron su proyección</p></div>
 <div class='f'>Hasta {x['fin']:%d/%m}</div></div>
 <div class='cols'>{t1}<div class='der'>{t2}{t3}</div></div>
 <div class='pie'><span>Test block: FN = Sugra 49 · RR = Sugra 53 · S2 = Sugra 62 · S6 = Sugra 60 · SE = Sugra 63</span>

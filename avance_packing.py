@@ -17,8 +17,9 @@ def _n(x):
     return "" if x is None or pd.isna(x) or abs(x) < 0.5 else f"{x:,.0f}"
 
 
-def datos(d, prog=None):
-    """d: filas del Excel diario (fecha, lote, cajas_eq, variedad). prog: programa (Fundo, _num, total, variedad)."""
+def datos(d, prog=None, estado=None):
+    """d: filas del Excel diario (fecha, lote, cajas_eq, variedad). prog: programa (Fundo, _num, total, variedad).
+    estado: {numero de lote: 'FIN' | 'PROCESO'} de la plataforma; si falta, FIN = sin packing en los ultimos 3 dias."""
     d = d.copy()
     d["fecha"] = pd.to_datetime(d["fecha"]).dt.normalize()
     d = d[d["cajas_eq"].fillna(0) != 0]
@@ -39,8 +40,12 @@ def datos(d, prog=None):
         cods = g["variedad"].dropna().astype(str).str.strip()
         cod = cods.mode().iloc[0] if len(cods) else ""
         var = "Ensayos" if fila == "Ensayos" else VAR_NOM.get(cod, cod)
+        nlote = g["_num"].iloc[0]
+        est = ""
+        if fila != "Ensayos" and pd.notna(nlote):
+            est = (estado or {}).get(int(nlote)) or ("FIN" if (fin - g["fecha"].max()).days > 3 else "PROCESO")
         a = antes[antes["_fila"] == fila]
-        r = {"fila": fila, "var": var, "sem": {s: a.loc[a["_sem"] == s, "cajas_eq"].sum() for s in semanas},
+        r = {"fila": fila, "var": var, "cod": "ENS" if fila == "Ensayos" else cod, "est": est, "sem": {s: a.loc[a["_sem"] == s, "cajas_eq"].sum() for s in semanas},
              "dia": {x: g.loc[g["fecha"] == x, "cajas_eq"].sum() for x in ult}, "total": g["cajas_eq"].sum(),
              "proy": None}
         if prog is not None and fila != "Ensayos" and pd.notna(g["_num"].iloc[0]):
@@ -75,30 +80,43 @@ def html(r, nombre_prog=""):
         fin_s = min(s + pd.Timedelta(days=6), r["ini7"] - pd.Timedelta(days=1))
         parcial = fin_s < s + pd.Timedelta(days=6)
         lab_sem.append(f"<b>Sem {s.isocalendar()[1]}{'*' if parcial else ''}</b><small>{s:%d/%m}–{fin_s:%d/%m}</small>")
-    h1 = ("<tr class='g'><th rowspan='2' class='lt'>Lote</th><th rowspan='2' class='vr'>Variedad</th>"
+    h1 = ("<tr class='g'><th rowspan='2' class='lt'>Lote</th><th rowspan='2' class='vr'>Var.</th>"
           + (f"<th colspan='{len(S)}' class='gs'>Semanas anteriores</th>" if S else "")
           + f"<th colspan='7' class='gd'>Últimos 7 días</th><th rowspan='2' class='tt'>Total<br>ejecutado</th>"
-          "<th rowspan='2' class='pp'>Proyección<br>23-Oct</th><th rowspan='2' class='pp'>Avance</th></tr><tr>"
+          "<th rowspan='2' class='gp'>Proyección<br>23-Oct</th><th rowspan='2' class='gp'>Avance</th>"
+          "<th rowspan='2' class='gp'>Estado</th></tr><tr>"
           + "".join(f"<th class='sm'>{x}</th>" for x in lab_sem)
-          + "".join(f"<th class='dd{' hoy' if i == 6 else ''}'><b>{DIAS[x.weekday()]}</b><small>{x:%d/%m}</small></th>"
-                    for i, x in enumerate(U))
+          + "".join(f"<th class='dd'><b>{DIAS[x.weekday()]}</b><small>{x:%d/%m}</small></th>" for x in U)
           + "</tr>")
+
+    def barra(p):
+        if p is None:
+            return "<td class='ab'></td>"
+        w = min(100.0, p)
+        return (f"<td class='ab'><div class='bb'><i style='width:{w:.0f}%' class='{'ok' if p >= 100 else ''}'></i>"
+                f"<span>{p:.0f}%</span></div></td>")
+
     cuerpo = ""
     for f in F:
         col = VAR_COL.get(f["var"], "#bfbfbf")
         avl = f["total"] / f["proy"] * 100 if f["proy"] else None
         nombre = "Ensayos (282)" if f["fila"] == "Ensayos" else f"Lote {f['fila']}"
-        cuerpo += (f"<tr><td class='lt'>{escape(nombre)}</td><td class='vr'><i style='background:{col}'></i>{escape(f['var'])}</td>"
+        tinta = "#000" if col.upper() in ("#FFFF00", "#92D050", "#00B050", "#FF00FF", "#BFBFBF") else "#fff"
+        est = f["est"]
+        cuerpo += (f"<tr><td class='lt'>{escape(nombre)}</td>"
+                   f"<td class='vr'><span style='background:{col};color:{tinta}' title='{escape(f['var'])}'>{escape(f['cod'])}</span></td>"
                    + "".join(f"<td class='sm'>{_n(f['sem'][s])}</td>" for s in S)
-                   + "".join(f"<td class='dd{' hoy' if i == 6 else ''}'>{_n(f['dia'][x])}</td>" for i, x in enumerate(U))
-                   + f"<td class='tt'>{_n(f['total'])}</td><td class='pp'>{_n(f['proy'])}</td>"
-                   f"<td class='pp'>{f'{avl:.0f}%' if avl is not None else ''}</td></tr>")
+                   + "".join(f"<td class='dd'>{_n(f['dia'][x])}</td>" for x in U)
+                   + f"<td class='tt'>{_n(f['total'])}</td><td class='pp'>{_n(f['proy'])}</td>" + barra(avl)
+                   + (f"<td class='es {'fin' if est == 'FIN' else 'pro'}'>{est}</td>" if est else "<td class='es'></td>")
+                   + "</tr>")
     sum_p = sum(f["proy"] or 0 for f in F)
     cuerpo += ("<tr class='tg'><td colspan='2'>Total general</td>"
                + "".join(f"<td class='sm'>{_n(sum(f['sem'][s] for f in F))}</td>" for s in S)
-               + "".join(f"<td class='dd{' hoy' if i == 6 else ''}'>{_n(sum(f['dia'][x] for f in F))}</td>" for i, x in enumerate(U))
+               + "".join(f"<td class='dd'>{_n(sum(f['dia'][x] for f in F))}</td>" for x in U)
                + f"<td class='tt'>{_n(tot)}</td><td class='pp'>{_n(sum_p)}</td>"
-               f"<td class='pp'>{f'{tot / sum_p * 100:.0f}%' if sum_p else ''}</td></tr>")
+               + barra(tot / sum_p * 100 if sum_p else None) + "<td class='es'></td></tr>")
+    leyenda = " · ".join(f"<b>{c}</b> {n}" for c, n in sorted({(f["cod"], f["var"]) for f in F if f["cod"] != "ENS"}))
     nota = ("* semana partida: sus últimos días están en «Últimos 7 días» · " if any("*" in x for x in lab_sem) else "")
     titulo = f"AVANCE DE COSECHA · PACKING · {r['fin']:%d/%m/%Y}"
     return f"""<!doctype html><html><head><meta charset='utf-8'>
@@ -122,18 +140,24 @@ body{{margin:0;background:transparent;font-family:Calibri,Arial,sans-serif}}
 .k.rojo{{background:#ff0000;border-color:#ff0000}}.k.rojo .l,.k.rojo .v,.k.rojo .s{{color:#fff}}
 .k.verde .v{{color:#00863d}}
 .av{{height:10px;background:#e7e6e6;margin-top:6px}}.av i{{display:block;height:100%;background:#00b050}}
-table{{border-collapse:collapse;font-size:15px;width:100%}}
-th,td{{border:1px solid #bfbfbf;padding:5px 8px;text-align:right;white-space:nowrap}}
-th{{background:#ddebf7;font-weight:700;text-align:center;vertical-align:bottom}}
-th small{{display:block;font-weight:400;font-size:12px;color:#404040}}th b{{display:block}}
-tr.g th.gs{{background:#d9e1f2}}tr.g th.gd{{background:#fce4d6}}
-th.dd{{background:#fce4d6}}th.dd.hoy{{background:#f8cbad}}td.dd.hoy{{background:#fff2cc;font-weight:700}}
-td.lt,th.lt{{text-align:left;font-weight:700}}td.vr,th.vr{{text-align:left}}
-td.vr i{{display:inline-block;width:10px;height:10px;border:1px solid #7f7f7f;margin-right:6px;vertical-align:0}}
-th.tt{{background:#ffe699}}td.tt{{background:#fff2cc;font-weight:700}}
-th.pp{{background:#e2efda}}td.pp{{color:#375623}}
-tr.tg td{{background:#ddebf7;font-weight:700;border-top:2px solid #000}}tr.tg td:first-child{{text-align:left}}
-tr.tg td.tt{{background:#ff0000;color:#fff}}
+table{{border-collapse:collapse;font-size:15px;width:auto;margin:0 auto}}
+th,td{{border:1px solid #bfbfbf;padding:5px 9px;text-align:right;white-space:nowrap}}
+th{{background:#d9d9d9;font-weight:700;text-align:center;vertical-align:bottom}}
+th small{{display:block;font-weight:400;font-size:12px}}th b{{display:block}}
+tr.g th.gs{{background:#2f5597;color:#fff}}th.sm{{background:#d9e1f2}}th.sm small{{color:#1f3864}}
+tr.g th.gd{{background:#c55a11;color:#fff}}th.dd{{background:#fbe5d6}}th.dd small{{color:#843c0c}}
+td.lt,th.lt{{text-align:left;font-weight:700}}
+th.vr,td.vr{{text-align:center;padding:5px 6px}}
+td.vr span{{display:inline-block;min-width:30px;font-size:12px;font-weight:700;padding:1px 5px;border:1px solid #7f7f7f}}
+th.tt{{background:#ffc000;color:#000}}td.tt{{background:#fff2cc;font-weight:700;border-left:2px solid #000;border-right:2px solid #000}}
+th.gp{{background:#548235;color:#fff}}td.pp{{color:#000}}
+td.ab{{padding:3px 6px;min-width:110px}}
+.bb{{position:relative;height:20px;background:#f2f2f2}}
+.bb i{{position:absolute;left:0;top:0;bottom:0;background:#9bd3a8}}.bb i.ok{{background:#63be7b}}
+.bb span{{position:relative;display:block;text-align:right;padding-right:4px;line-height:20px;font-weight:700}}
+td.es{{text-align:center;font-weight:700;font-size:13px}}td.es.fin{{background:#e2efda;color:#375623}}td.es.pro{{color:#c55a11}}
+tr.tg td{{background:#d9d9d9;font-weight:700;border-top:2px solid #000}}tr.tg td:first-child{{text-align:left}}
+tr.tg td.tt{{background:#ffc000}}
 .pie{{font-size:12px;color:#7f7f7f;margin-top:8px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}}
 #hoja.exp{{border-radius:0}}
 </style></head><body>
@@ -143,7 +167,7 @@ tr.tg td.tt{{background:#ff0000;color:#fff}}
 <div class='tit'><h1>{escape(titulo)}</h1><span>Cajas equivalentes · Excel diario de packing · proyección {escape(nombre_prog)}</span></div>
 {tarjetas}
 <table>{h1}{cuerpo}</table>
-<div class='pie'><span>{nota}Avance = ejecutado ÷ proyección 23-Oct · días de cosecha = días con producción en packing</span>
+<div class='pie'><span>{nota}{leyenda} · Avance = ejecutado ÷ proyección 23-Oct del lote · FIN = cosecha terminada</span>
 <span>El Pedregal · Control de Calidad</span></div>
 </div></div>
 <script>

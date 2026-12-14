@@ -1046,7 +1046,11 @@ def vista_packing():
         g, _, nom = proyeccion.datos()
     except Exception:
         g, nom = None, ""
-    r = ap.datos(d, g)
+    try:                                   # estado del lote en la plataforma (Terminada / En cosecha)
+        estado = {int(num_lote(l)): ("FIN" if e["estado"] == "Terminada" else "PROCESO") for l, e in estado_lotes().items()}
+    except Exception:
+        estado = {}
+    r = ap.datos(d, g, estado)
     components.html(ap.html(r, nom or ""), height=470 + 46 * (len(r["filas"]) + 1), scrolling=True)
 
 

@@ -6,6 +6,27 @@ from html import escape
 
 import pandas as pd
 
+UVA = ("<svg width='44' height='55' viewBox='0 0 48 60'><path d='M24 3v7M24 7c4-4 9-4 13-1' stroke='#9fd45a' "
+       "stroke-width='3' fill='none' stroke-linecap='round'/><g fill='#9fd45a' stroke='#5f9e2c' stroke-width='1.2'>"
+       + "".join(f"<circle cx='{x}' cy='{y}' r='6'/>" for x, y in
+                 [(13, 17), (24, 16), (35, 17), (18, 27), (30, 27), (12, 37), (24, 37), (36, 37), (18, 47), (30, 47), (24, 55)])
+       + "</g></svg>")
+CSS_BANDA = """.banda{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:20px;color:#fff;border-radius:14px;
+  padding:16px 28px;margin:0 0 18px;background:linear-gradient(100deg,#c8102e 0%,#a3112a 45%,#5e0d18 100%)}
+.banda .mk{display:flex;align-items:center;gap:12px}.banda .wm{font:700 34px/1 Georgia,serif}
+.banda .tg{font:italic 600 13px Georgia,serif;text-align:right}
+.banda .ttl{text-align:center}.banda h1{margin:0;font-size:30px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#fff}
+.banda .sub{font-size:15px;opacity:.92;margin-top:4px}
+.banda .der{text-align:right}.banda .der span{display:block;font-size:12px;letter-spacing:.1em;text-transform:uppercase;opacity:.85}
+.banda .der b{font-size:30px;font-weight:800}"""
+
+
+def _banda(titulo, sub, et, val):
+    return (f"<div class='banda'><div class='mk'><div><div class='wm'>Pedregal</div><div class='tg'>the fruit company</div></div>{UVA}</div>"
+            f"<div class='ttl'><h1>{escape(titulo)}</h1><div class='sub'>{escape(sub)}</div></div>"
+            f"<div class='der'><span>{escape(et)}</span><b>{escape(val)}</b></div></div>")
+
+
 N_SEM = 4                 # semanas que se ven una por una (antes de los ultimos 7 dias)
 DIAS = ["Lu", "Ma", "Mi", "Ju", "Vi", "Sá", "Do"]
 VAR_NOM = {"TM": "Timpson", "AL": "Allison", "RG": "Red Globe", "CC": "Cotton Candy", "CH": "Candy Hearts",
@@ -119,7 +140,7 @@ def html(r, nombre_prog=""):
         nombre = "Ensayos (282)" if f["fila"] == "Ensayos" else f"Lote {f['fila']}"
         est = f["est"]
         cuerpo += (f"<tr><td class='lt'>{escape(nombre)}</td>"
-                   f"<td class='vr'><span class='chip' style='background:{bg};color:{tx}' title='{escape(f['var'])}'>{escape(f['cod'])}</span></td>"
+                   f"<td class='vr'><span class='chip' title='{escape(f['var'])}'>{escape(f['cod'])}</span></td>"
                    + "".join(f"<td class='sm'>{_n(f['sem'][x])}</td>" for x in S)
                    + "".join(f"<td class='dd'>{_n(f['dia'][x])}</td>" for x in U)
                    + f"<td class='rr tt'>{_n(f['total'])}</td><td class='rr'>{_n(f['proy'])}</td>" + avance(avl)
@@ -144,16 +165,14 @@ body{{margin:0;background:transparent;font-family:'Segoe UI',Arial,sans-serif}}
 #hoja:fullscreen{{border-radius:0;padding:0;display:flex;align-items:flex-start;justify-content:center;overflow:hidden}}
 #hoja:fullscreen #lienzo{{transform-origin:top center}}#hoja.exp{{border-radius:0}}
 #lienzo{{display:inline-block;min-width:100%}}
-.tit h1{{margin:0;font-size:28px;font-weight:800;color:#16233b;letter-spacing:.01em}}
-.tit p{{margin:4px 0 18px;font-size:15px;color:#5b6474}}
+{CSS_BANDA}
 .ks{{display:grid;grid-template-columns:repeat(4,minmax(230px,1fr));gap:16px;margin-bottom:18px}}
 .k{{background:#fff;border:1px solid #e3e7ee;border-radius:14px;padding:16px 18px 18px;text-align:center;
   box-shadow:0 2px 6px rgba(20,30,50,.06);display:flex;flex-direction:column;align-items:center;justify-content:center}}
 .k .l{{display:flex;align-items:center;justify-content:center;gap:9px;font-size:15px;font-weight:700;text-transform:uppercase;letter-spacing:.03em}}
 .ic{{width:34px;height:34px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center}}
-.ic.rojo{{background:#ef5350}}.ic.azul{{background:#3b6fe0}}.ic.verde{{background:#1aa36f}}
-.l.rojo{{color:#d32f2f}}.l.azul{{color:#2a55b8}}.l.verde{{color:#14804a}}
-.k .v{{font-size:52px;font-weight:800;line-height:1.1;margin:8px 0 2px}}.v.rojo{{color:#d32f2f}}.v.azul{{color:#2a55b8}}.v.verde{{color:#14804a}}
+.ic{{background:#a3112a}}.k .l{{color:#8e1023}}
+.k .v{{font-size:52px;font-weight:800;line-height:1.1;margin:8px 0 2px}}.k .v{{color:#1f2430}}.k:last-child .v{{color:#14804a}}
 .k .s{{font-size:14.5px;color:#5b6474}}
 .avb{{width:86%;height:12px;border-radius:6px;background:#e6e9ee;margin-top:10px}}.avb i{{display:block;height:12px;background:#1aa36f;border-radius:6px}}
 .tb{{background:#fff;border:1px solid #e3e7ee;border-radius:14px;overflow:hidden;box-shadow:0 2px 6px rgba(20,30,50,.06)}}
@@ -163,33 +182,30 @@ td+td,th+th{{border-left:1px solid #edf0f4}}
 th{{font-weight:600;text-align:center;vertical-align:bottom;color:#1f2430;background:#f1f3f6}}
 th small{{display:block;font-weight:400;font-size:12.5px}}th b{{display:block;font-weight:700}}
 tr.g th{{color:#fff;font-weight:700;font-size:14px;letter-spacing:.04em;text-transform:uppercase;padding:9px}}
-tr.g th.g0{{background:#f1f3f6}}tr.g th.gs{{background:#2f7fd1}}tr.g th.gd{{background:#e39b17}}tr.g th.gr{{background:#178a4f}}
-th.sm{{background:#e3efff}}th.sm.ant{{background:#d2e3fb}}th.sm small{{color:#3f5f8a}}th.dd{{background:#fff4d6}}th.dd b,th.dd small{{color:#8a5a00}}
-th.rr{{background:#e4f6ea}}
+tr.g th.g0{{background:#f6eef0}}tr.g th.gs{{background:#7a1020}}tr.g th.gd{{background:#a3112a}}tr.g th.gr{{background:#c8102e}}
+th.sm,th.dd,th.rr{{background:#f6eef0}}th.sm.ant{{background:#efe2e5}}th small{{color:#7a5a60}}
 td.lt,th.lt{{text-align:left}}th.lt{{font-weight:700}}td.lt{{font-weight:600}}
 th.vr,td.vr{{text-align:center}}
-.chip{{display:inline-block;min-width:34px;font-size:12px;font-weight:800;padding:2px 7px;border-radius:7px}}
-td.rr{{background:#f4fbf6}}td.tt{{font-weight:800}}
+.chip{{display:inline-block;min-width:30px;font-size:12.5px;font-weight:700;color:#5b6474;background:none!important}}
+td.rr{{background:#fafafb}}td.tt{{font-weight:800}}
 td.ab{{min-width:170px;padding:6px 12px}}.abw{{display:flex;align-items:center;gap:8px;justify-content:flex-end}}
 td.ab .bb{{display:block;flex:0 0 104px;width:104px;height:9px;border-radius:5px;background:#e3e7ee}}
 td.ab .bb i{{display:block;height:9px;border-radius:5px}}td.ab span{{display:block;width:48px;text-align:right;font-weight:700;font-size:14px}}
-td.ab.no{{background:#fde8e8}}td.ab.no i{{background:#e57373}}td.ab.no span{{color:#c62828}}
-td.ab.si{{background:#dff5e6}}td.ab.si i{{background:#1aa36f}}td.ab.si span{{color:#14804a}}
-td.es{{text-align:center}}
-td.es{{text-align:left;font-weight:600;font-size:14px}}td.es i{{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:1px}}
-td.es.fin{{color:#14804a}}td.es.fin i{{background:#1aa36f}}td.es.pro{{color:#b26a00}}td.es.pro i{{background:#e39b17}}
-tr.tg td{{background:#1f2a3a;color:#fff;font-weight:800;border-top:3px solid #e39b17;border-left-color:#2e3b50;font-size:18px;padding:11px 12px}}
+td.ab.no i{{background:#9aa5b5}}td.ab.no span{{color:#1f2430}}
+td.ab.si{{background:#e3f5e9}}td.ab.si i{{background:#1aa36f}}td.ab.si span{{color:#14804a}}
+td.es{{text-align:left;font-size:14px;color:#5b6474}}td.es i{{display:none}}td.es.fin{{color:#1f2430;font-weight:700}}
+tr.tg td{{background:#5e0d18;color:#fff;font-weight:800;border-left-color:#7a1a26;font-size:18px;padding:11px 12px}}
 tr.tg td:first-child{{text-align:left}}tr.tg td.tt{{background:#e53935;font-size:21px}}
-tr.tg td.ab{{background:#1f2a3a}}tr.tg td.ab .bb{{background:#3a475c}}tr.tg td.ab span{{color:#fff}}
+tr.tg td.ab{{background:#5e0d18}}tr.tg td.ab .bb{{background:#86303c}}tr.tg td.ab i{{background:#fff}}tr.tg td.ab span{{color:#fff}}
 .pie{{font-size:12.5px;color:#7a8291;margin-top:10px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}}
 </style></head><body>
 <div class='bar'><button class='p' onclick='pant()'>⛶ Pantalla completa</button><button onclick='img()'>⬇ Imagen HD</button>
 <button onclick='copiar()'>📋 Copiar imagen</button><span id='msg' class='msg'></span></div>
 <div id='hoja'><div id='lienzo'>
-<div class='tit'><h1>REPORTE DE COSECHA Y PACKING</h1><p>Monitoreo de avance y proyección de campaña · actualizado al {r['fin']:%d/%m/%Y}</p></div>
+{_banda("Reporte de cosecha y packing", "Monitoreo de avance y proyección de campaña · cajas equivalentes", "Datos al", f"{r['fin']:%d/%m/%Y}")}
 {tarjetas}
 <div class='tb'><table>{h1}{cuerpo}</table></div>
-<div class='pie'><span>{nota}{leyenda} · Avance = ejecutado ÷ proyección 23-Oct del lote (verde: llegó o pasó · rojo: aún no llega)</span>
+<div class='pie'><span>{nota}{leyenda} · Avance = ejecutado ÷ proyección 23-Oct del lote (en verde: llegó o pasó)</span>
 <span>El Pedregal · Control de Calidad</span></div>
 </div></div>
 <script>
@@ -337,17 +353,14 @@ body{{margin:0;background:transparent;font-family:'Segoe UI',Arial,sans-serif}}
 #hoja:fullscreen{{border-radius:0;padding:0;display:flex;align-items:flex-start;justify-content:center;overflow:hidden}}
 #hoja:fullscreen #lienzo{{transform-origin:top center}}#hoja.exp{{border-radius:0}}
 #lienzo{{display:inline-block;min-width:100%}}
-.tit{{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:16px}}
-.tit h1{{margin:0;font-size:28px;font-weight:800;color:#16233b}}.tit p{{margin:4px 0 0;font-size:15px;color:#5b6474}}
-.tit .f{{background:#e53935;color:#fff;font-size:26px;font-weight:800;padding:8px 26px;border-radius:10px}}
+{CSS_BANDA}
 .cols{{display:grid;grid-template-columns:auto auto;gap:18px;align-items:start;justify-content:start}}
 .der{{display:flex;flex-direction:column;gap:18px}}
 .tb{{background:#fff;border:1px solid #e3e7ee;border-radius:14px;overflow:hidden;box-shadow:0 2px 6px rgba(20,30,50,.06)}}
-.th{{background:#fff;color:#16233b;font-weight:800;font-size:16px;letter-spacing:.03em;text-transform:uppercase;padding:11px 14px;
-  border-bottom:2px solid #16233b}}
+.th{{background:#a3112a;color:#fff;font-weight:800;font-size:15px;letter-spacing:.04em;text-transform:uppercase;padding:10px 14px}}
 table{{border-collapse:collapse;font-size:15.5px;width:100%}}
 th,td{{padding:7px 12px;white-space:nowrap;border-bottom:1px solid #edf0f4;text-align:right}}
-th{{background:#f1f3f6;font-weight:700;text-align:center}}th.lt,td.lt{{text-align:left}}td.lt{{font-weight:600}}
+th{{background:#f6eef0;font-weight:700;text-align:center}}th.lt,td.lt{{text-align:left}}td.lt{{font-weight:600}}
 th.vr,td.vr{{text-align:center}}
 .chip{{display:inline-block;min-width:30px;font-size:12.5px;font-weight:700;color:#5b6474}}
 td.n{{font-variant-numeric:tabular-nums}}
@@ -358,17 +371,15 @@ td.ab.no i{{background:#9aa5b5}}td.ab.no span{{color:#1f2430}}
 td.ab.si{{background:#e3f5e9}}td.ab.si i{{background:#1aa36f}}td.ab.si span{{color:#14804a}}
 td.es{{text-align:left;font-size:14px;color:#5b6474}}td.es i{{display:none}}
 td.es.fin{{color:#1f2430;font-weight:700}}td.es.ini{{color:#a0a6b0}}
-tr.tg td{{background:#1f2a3a;color:#fff;font-weight:800;font-size:17px;padding:10px 12px}}
+tr.tg td{{background:#5e0d18;color:#fff;font-weight:800;font-size:17px;padding:10px 12px}}
 tr.tg td:first-child{{text-align:left}}tr.tg td.tt{{background:#e53935;font-size:19px}}
-tr.tg td.ab{{background:#1f2a3a}}tr.tg td.ab .bb{{background:#3a475c}}tr.tg td.ab span{{color:#fff}}
+tr.tg td.ab{{background:#5e0d18}}tr.tg td.ab .bb{{background:#86303c}}tr.tg td.ab i{{background:#fff}}tr.tg td.ab span{{color:#fff}}
 .pie{{font-size:12.5px;color:#7a8291;margin-top:12px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}}
 </style></head><body>
 <div class='bar'><button class='p' onclick='pant()'>⛶ Pantalla completa</button><button onclick='img()'>⬇ Imagen HD</button>
 <button onclick='copiar()'>📋 Copiar imagen</button><span id='msg' class='msg'></span></div>
 <div id='hoja'><div id='lienzo'>
-<div class='tit'><div><h1>AVANCE POR LOTE, VARIEDAD Y TEST BLOCK</h1>
-<p>Cajas equivalentes en packing vs proyección 23-Oct · en verde los que ya llegaron o pasaron su proyección</p></div>
-<div class='f'>Hasta {x['fin']:%d/%m}</div></div>
+{_banda("Avance por lote, variedad y test block", "Cajas equivalentes vs proyección 23-Oct · en verde: llegó o pasó su proyección", "Hasta", f"{x['fin']:%d/%m/%Y}")}
 <div class='cols'>{t1}<div class='der'>{t2}{t3}</div></div>
 <div class='pie'><span>Test block: FN = Sugra 49 · RR = Sugra 53 · S2 = Sugra 62 · S6 = Sugra 60 · SE = Sugra 63</span>
 <span>El Pedregal · Control de Calidad</span></div>

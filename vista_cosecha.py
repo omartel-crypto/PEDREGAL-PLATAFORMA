@@ -1314,7 +1314,7 @@ def filtros_lote(lote_id):
 
 
 # ---------------------------------------------------------------- secciones
-def seccion(lote_id, nombre):
+def seccion(lote_id, nombre, racimos=True):
     cod = _CTX["VAR_CU"].get(next(iter(_CTX["props"].loc[_CTX["props"]["lote_id"] == lote_id, "cuartel_id"]), ""), "")
     dias_, cus = filtro_actual(lote_id)
     quien = " · ".join(x for x in [
@@ -1324,8 +1324,8 @@ def seccion(lote_id, nombre):
     if nombre == "Limpieza":
         defectos(de_lote("limpieza", lote_id), "racimos-por-jaba", "racimos", True, clave="limpieza", lote_id=lote_id)
     elif nombre == "Descarte":
-        c1, c2 = st.tabs(["Descarte de bayas", "Descarte de racimos"])
-        with c1:
+        cs = st.tabs(["Descarte de bayas", "Descarte de racimos"] if racimos else ["Descarte de bayas"])
+        with cs[0]:
             m1, m2 = st.tabs(["Método nuevo · sobre bayas por jaba del lote", "Método tradicional · sobre bayas evaluadas"])
             with m1:
                 vista_desc_bayas(lote_id)
@@ -1336,11 +1336,12 @@ def seccion(lote_id, nombre):
                          clave="desc_bayas_trad", lote_id=lote_id)
             revision_cuadre(de_lote("desc_bayas", lote_id), "n-bayas-por-jaba", "n-bayas-buenas", "bayas",
                             ("desgrane-de-bayas",), "buenas + desgrane + defectos")
-        with c2:
-            defectos(de_lote("desc_racimos", lote_id), "racimos-por-jaba", "racimos", False, "n-racimos-buenos",
-                     clave="desc_racimos", lote_id=lote_id)
-            revision_cuadre(de_lote("desc_racimos", lote_id), "racimos-por-jaba", "n-racimos-buenos", "racimos",
-                            (), "buenos + defectos")
+        for c2 in cs[1:]:                   # pestaña de racimos (solo si racimos=True)
+            with c2:
+                defectos(de_lote("desc_racimos", lote_id), "racimos-por-jaba", "racimos", False, "n-racimos-buenos",
+                         clave="desc_racimos", lote_id=lote_id)
+                revision_cuadre(de_lote("desc_racimos", lote_id), "racimos-por-jaba", "n-racimos-buenos", "racimos",
+                                (), "buenos + defectos")
     elif nombre == "Tiempos":
         vista_tiempos(de_lote("traza", lote_id))
     elif nombre == "Temperaturas":
@@ -2123,13 +2124,17 @@ def _ranking(df, col_total, col_buenos, color, unidad):
     html(CSS_DZ + f"<div class='dz-rk'>{filas}</div>")
 
 
+DESCARTE_CON_RACIMOS = False      # por ahora la app de descarte muestra solo bayas; True = vuelve el descarte de racimos
+
+
 def vista_descarte(lotes_visibles, campania=""):
     """Pagina de descarte: 1) Vista general (3 tablas: bayas tradicional, bayas nuevo, racimos)
     2) Detalle por lote (los 3 listados en una sola vista, con fechas y cuarteles)."""
-    encabezado(f"Descarte de bayas y racimos · Campaña {campania}", "El Pedregal\u00a0\u00a0\u00a0·\u00a0\u00a0\u00a0Control de Calidad")
+    encabezado(f"Descarte de bayas{' y racimos' if DESCARTE_CON_RACIMOS else ''} · Campaña {campania}", "El Pedregal\u00a0\u00a0\u00a0·\u00a0\u00a0\u00a0Control de Calidad")
     tb, tr = tabla("desc_bayas"), tabla("desc_racimos")
     con = set(tb["lote_id"]) if not tb.empty else set()
-    con |= set(tr["lote_id"]) if not tr.empty else set()
+    if DESCARTE_CON_RACIMOS:
+        con |= set(tr["lote_id"]) if not tr.empty else set()
     lotes = [l for l in orden_lotes(lotes_visibles) if l in con]
     if not lotes:
         return sin_datos()
@@ -2148,14 +2153,17 @@ def vista_descarte(lotes_visibles, campania=""):
                             placeholder="Todos los lotes")
         sel = [l for l in op if not ls or l in ls]
         html("<div class='nav-ayuda'>👇 Toca una pestaña para cambiar de tabla</div>")
-        t1, t2, t3 = st.tabs(["🫐  Descarte de bayas · método tradicional", "🫐  Descarte de bayas · método nuevo",
-                              "🍇  Descarte de racimos"])
-        with t1:
+        pest = ["🫐  Descarte de bayas · método tradicional", "🫐  Descarte de bayas · método nuevo"]
+        if DESCARTE_CON_RACIMOS:
+            pest.append("🍇  Descarte de racimos")
+        tt = st.tabs(pest)
+        with tt[0]:
             tabla_general(sel, "trad")
-        with t2:
+        with tt[1]:
             tabla_general(sel, "nuevo")
-        with t3:
-            tabla_general(sel, "racimos")
+        if DESCARTE_CON_RACIMOS:
+            with tt[2]:
+                tabla_general(sel, "racimos")
         return
     # filtros propios de esta hoja (no se mezclan con los de la vista general)
     c1, c2 = st.columns(2)
@@ -2480,6 +2488,8 @@ def detalle_descarte(lote_id):
     panes = [("p1", "trad", "Descarte Bayas · Tradicional", "sobre bayas evaluadas", _calc(b, "trad", lote_id), "#7b4fd6"),
              ("p2", "nuevo", "Descarte Bayas · Nuevo", "sobre bayas por jaba del lote", _calc(b, "nuevo", lote_id), "#5b2fb8"),
              ("p3", "racimos", "Descarte Racimos", "sobre racimos evaluados", _calc(r, "racimos", lote_id), "#1f8a4c")]
+    if not DESCARTE_CON_RACIMOS:
+        panes = panes[:2]                  # por ahora sin el panel de racimos
     filas = min(N_TOP + 1, max([len(p[4]["detalle"][p[4]["detalle"]["pct"] > 0]) if p[4] else 1 for p in panes] + [1]))
     rt = panes[0][4]
     orden_t = list(rt["detalle"][rt["detalle"]["pct"] > 0].sort_values("pct", ascending=False)["defecto"]) if rt else None
@@ -2491,7 +2501,7 @@ def detalle_descarte(lote_id):
 <style>{_CSS_HOJA}
 .cab{{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:12px}}
 .cab b{{font-size:26px;font-weight:900}}.cab span{{display:block;font-size:13px;color:#555}}
-.g3{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}}
+.g3{{display:grid;grid-template-columns:repeat({len(panes)},minmax(0,1fr));gap:14px}}
 @media(max-width:820px){{.g3{{grid-template-columns:1fr}}}}
 .pn{{background:#fff;border:1px solid #e2e2e2;border-radius:14px;overflow:hidden;min-width:0}}
 .pn:fullscreen{{overflow:auto;border-radius:0}}
@@ -2520,4 +2530,4 @@ def detalle_descarte(lote_id):
 <script>{_JS_EXPORT}</script></body></html>"""
     components.html(h, height=min(2600, 330 + 44 * filas), scrolling=True)
     with st.expander("📊  Análisis completo del lote (por día, cuadre de muestras)"):
-        seccion(lote_id, "Descarte")
+        seccion(lote_id, "Descarte", racimos=DESCARTE_CON_RACIMOS)

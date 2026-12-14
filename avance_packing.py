@@ -178,8 +178,8 @@ td.ab.si{{background:#dff5e6}}td.ab.si i{{background:#1aa36f}}td.ab.si span{{col
 td.es{{text-align:center}}
 td.es{{text-align:left;font-weight:600;font-size:14px}}td.es i{{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:1px}}
 td.es.fin{{color:#14804a}}td.es.fin i{{background:#1aa36f}}td.es.pro{{color:#b26a00}}td.es.pro i{{background:#e39b17}}
-tr.tg td{{background:#1f2a3a;color:#fff;font-weight:800;border-top:3px solid #e39b17;border-left-color:#2e3b50}}
-tr.tg td:first-child{{text-align:left}}tr.tg td.tt{{background:#178a4f}}
+tr.tg td{{background:#1f2a3a;color:#fff;font-weight:800;border-top:3px solid #e39b17;border-left-color:#2e3b50;font-size:18px;padding:11px 12px}}
+tr.tg td:first-child{{text-align:left}}tr.tg td.tt{{background:#e53935;font-size:21px}}
 tr.tg td.ab{{background:#1f2a3a}}tr.tg td.ab .bb{{background:#3a475c}}tr.tg td.ab span{{color:#fff}}
 .pie{{font-size:12.5px;color:#7a8291;margin-top:10px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}}
 </style></head><body>
@@ -203,6 +203,188 @@ const W=e.scrollWidth+40,s=Math.max(1.6,Math.min(3,4096/W));
 try{{return await html2canvas(e,{{scale:s,backgroundColor:'#f5f7fa',logging:false,windowWidth:W}})}}finally{{e.style.overflow=w;e.classList.remove('exp')}}}}
 function aviso(t){{const m=document.getElementById('msg');m.textContent=t;clearTimeout(window._t);window._t=setTimeout(()=>m.textContent='',6000)}}
 function bajar(c){{const a=document.createElement('a');a.download='reporte_cosecha_packing_{r['fin']:%d%m}.png';a.href=c.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove()}}
+async function img(){{if(!window.html2canvas)return;bajar(await captura())}}
+async function copiar(){{if(!window.html2canvas)return;aviso('Preparando…');const pr=captura();
+try{{await navigator.clipboard.write([new ClipboardItem({{'image/png':pr.then(c=>new Promise(r=>c.toBlob(r,'image/png')))}})]);aviso('✅ Copiada: pégala con Ctrl+V')}}
+catch(x){{bajar(await pr);aviso('Tu navegador no deja copiar aquí: se descargó la imagen')}}}}
+</script></body></html>"""
+
+
+# ================================================================ segundo reporte: lote · variedad · test block
+SUGRA = {"FN": "SUGRA 49", "RR": "SUGRA 53", "S2": "SUGRA 62", "S6": "SUGRA 60", "SE": "SUGRA 63"}
+NOM_PROG = {"Sable Seeblees": "Sable Seedless"}
+COD_VAR = {v: k for k, v in VAR_NOM.items() if k != "SS"}
+
+
+def resumen(d, r, archivo_prog=None):
+    """r: resultado de datos(). Agrega por variedad (con la proyeccion de toda la campaña) y el test block por sugra."""
+    d = d.copy()
+    d["fecha"] = pd.to_datetime(d["fecha"]).dt.normalize()
+    fin = d["fecha"].max()
+    prog = None
+    if archivo_prog:
+        prog = pd.read_excel(archivo_prog, sheet_name="bd comercial", header=3)
+        prog.columns = [re.sub(r"\s+", " ", str(c)).strip() for c in prog.columns]
+        prog = prog.dropna(subset=["Lote"])
+        prog["_cxc"] = pd.to_numeric(prog["Cajas x Categorias"], errors="coerce").fillna(0)
+        prog["_var"] = prog["Variedad"].astype(str).str.strip().replace(NOM_PROG)
+        prog["_num"] = prog["Lote"].astype(str).str.extract(r"(\d+)")[0].astype(float)
+    lotes = [f for f in r["filas"] if f["fila"] != "Ensayos"]
+    # ---- por variedad
+    vari = {}
+    for f in lotes:
+        v = vari.setdefault(f["var"], {"var": f["var"], "cod": f["cod"], "ejec": 0.0, "proy": 0.0, "est": []})
+        v["ejec"] += f["total"]
+        v["est"].append(f["est"])
+    if prog is not None:
+        for nom, g in prog.groupby("_var"):
+            if nom == "Test Block":
+                continue
+            v = vari.setdefault(nom, {"var": nom, "cod": COD_VAR.get(nom, nom[:2].upper()), "ejec": 0.0, "proy": 0.0, "est": []})
+            v["proy"] = float(g["_cxc"].sum())
+            hechos = {int(f["fila"]) for f in lotes if f["var"] == nom and f["fila"].isdigit()}
+            v["pend"] = len(set(g["_num"].dropna().astype(int)) - hechos)       # lotes del programa aun sin cosecha
+    # cajas por variedad segun la variedad de CADA fila del Excel (igual que la tabla dinamica de packing)
+    txt0 = d["lote"].astype(str).str.upper()
+    reales = d[~txt0.str.contains(r"\d+\s*-\s*\w", regex=True)]
+    por_cod = reales.groupby(reales["variedad"].astype(str).str.strip())["cajas_eq"].sum()
+    for v in vari.values():
+        if v["cod"] in por_cod.index:
+            v["ejec"] = float(por_cod[v["cod"]])
+    for v in vari.values():
+        if not v["ejec"]:
+            v["estado"] = "Por iniciar"
+        elif all(e == "FIN" for e in v["est"]) and not v.get("pend"):
+            v["estado"] = "Terminado"
+        else:
+            v["estado"] = "En proceso"
+    variedades = sorted(vari.values(), key=lambda v: -v["ejec"])
+    # ---- test block (ensayos del lote 282) con su nombre real
+    txt = d["lote"].astype(str).str.upper().str.strip()
+    cod = txt.str.extract(r"282\s*-\s*(\w+)")[0]
+    e = d[cod.notna()].assign(_s=cod[cod.notna()].map(lambda c: SUGRA.get(c, f"282-{c}")))
+    tb = {}
+    for s_, g in e.groupby("_s"):
+        tb[s_] = {"nom": s_, "ejec": float(g["cajas_eq"].sum()), "proy": None,
+                  "estado": "Terminado" if (fin - g["fecha"].max()).days > 3 else "En proceso"}
+    if prog is not None:
+        p = prog[prog["_var"] == "Test Block"]
+        for sig, g in p.groupby(p["Siglas"].astype(str).str.strip()):
+            nom = re.sub(r"\s+", " ", sig.upper().replace("-", " ")).strip()
+            x = tb.setdefault(nom, {"nom": nom, "ejec": 0.0, "proy": None, "estado": "Por iniciar"})
+            x["proy"] = float(g["_cxc"].sum())
+    con = sorted([t for t in tb.values() if t["ejec"]], key=lambda t: t["nom"])
+    sin = [t for t in tb.values() if not t["ejec"]]
+    if sin:                                   # los ensayos que aun no se cosechan van juntos en una fila
+        con.append({"nom": f"Por iniciar ({len(sin)} ensayos)", "ejec": 0.0, "proy": sum(t["proy"] or 0 for t in sin),
+                    "estado": "Por iniciar"})
+    return {"lotes": lotes, "variedades": variedades, "tb": con, "fin": fin,
+            "total": float(d["cajas_eq"].sum())}
+
+
+def _av_td(ejec, proy):
+    if not proy:
+        return "<td class='ab'></td>"
+    p = ejec / proy * 100
+    ok = p >= 100
+    return (f"<td class='ab {'si' if ok else 'no'}'><div class='abw'><div class='bb'><i style='width:{min(100.0, p):.0f}%'></i></div>"
+            f"<span>{p:.0f}%</span></div></td>")
+
+
+def _est_td(est):
+    cls = {"Terminado": "fin", "En proceso": "pro", "Por iniciar": "ini"}.get(est, "")
+    return f"<td class='es {cls}'><i></i>{est}</td>" if est else "<td class='es'></td>"
+
+
+def html_resumen(x):
+    def chip(var, cod):
+        bg, tx = VAR_COL.get(var, ("#8a919c", "#fff"))
+        return f"<span class='chip' style='background:{bg};color:{tx}'>{escape(cod)}</span>"
+
+    def tabla(titulo, cab, filas, total):
+        return (f"<div class='tb'><div class='th'>{titulo}</div><table><tr>{cab}</tr>{filas}{total}</table></div>")
+
+    cab = "<th class='lt'>{}</th><th class='vr'>{}</th><th>Cajas eq.</th><th>Proyección</th><th>Avance</th><th class='lt'>Estado</th>"
+    # lotes
+    fl = "".join(f"<tr><td class='lt'>Lote {f['fila']}</td><td class='vr'>{chip(f['var'], f['cod'])}</td><td class='n'>{_n(f['total'])}</td>"
+                 f"<td class='n'>{_n(f['proy'])}</td>{_av_td(f['total'], f['proy'])}"
+                 f"{_est_td({'FIN': 'Terminado', 'PROCESO': 'En proceso'}.get(f['est'], ''))}</tr>" for f in x["lotes"])
+    te, tp = sum(f["total"] for f in x["lotes"]), sum(f["proy"] or 0 for f in x["lotes"])
+    tl = f"<tr class='tg'><td colspan='2'>Total lotes</td><td class='n tt'>{_n(te)}</td><td class='n'>{_n(tp)}</td>{_av_td(te, tp)}<td></td></tr>"
+    t1 = tabla("Por lote", cab.format("Lote", "Var."), fl, tl)
+    # variedades (+ test block como una variedad mas)
+    tbe = sum(t["ejec"] for t in x["tb"])
+    tbp = sum(t["proy"] or 0 for t in x["tb"])
+    tbest = "Por iniciar" if not tbe else ("Terminado" if all(t["estado"] == "Terminado" for t in x["tb"]) else "En proceso")
+    vs = x["variedades"] + [{"var": "Test Block", "cod": "TB", "ejec": tbe, "proy": tbp, "estado": tbest}]
+    fv = "".join(f"<tr><td class='lt'>{escape(v['var'])}</td><td class='vr'>{chip(v['var'], v['cod'])}</td><td class='n'>{_n(v['ejec'])}</td>"
+                 f"<td class='n'>{_n(v['proy'])}</td>{_av_td(v['ejec'], v['proy'])}{_est_td(v['estado'])}</tr>" for v in vs)
+    ve, vp = sum(v["ejec"] for v in vs), sum(v["proy"] or 0 for v in vs)
+    tv = f"<tr class='tg'><td colspan='2'>Total general</td><td class='n tt'>{_n(ve)}</td><td class='n'>{_n(vp)}</td>{_av_td(ve, vp)}<td></td></tr>"
+    t2 = tabla("Por variedad · proyección de toda la campaña", cab.format("Variedad", "Cód."), fv, tv)
+    # test block
+    ft = "".join(f"<tr><td class='lt'>{escape(t['nom'])}</td><td class='n'>{_n(t['ejec'])}</td><td class='n'>{_n(t['proy'])}</td>"
+                 f"{_av_td(t['ejec'], t['proy'])}{_est_td(t['estado'])}</tr>" for t in x["tb"])
+    tt = f"<tr class='tg'><td>Total test block</td><td class='n tt'>{_n(tbe)}</td><td class='n'>{_n(tbp)}</td>{_av_td(tbe, tbp)}<td></td></tr>"
+    t3 = tabla("Test block · lote 282", "<th class='lt'>Ensayo</th><th>Cajas eq.</th><th>Proyección</th><th>Avance</th><th class='lt'>Estado</th>", ft, tt)
+    return f"""<!doctype html><html><head><meta charset='utf-8'>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+body{{margin:0;background:transparent;font-family:'Segoe UI',Arial,sans-serif}}
+.bar{{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px;align-items:center}}
+.bar button{{font:700 14px 'Segoe UI',Arial;padding:9px 16px;border-radius:10px;border:1px solid #ccc;background:#fff;color:#111;cursor:pointer}}
+.bar button.p{{background:#c8102e;color:#fff;border-color:#c8102e}}.bar .msg{{font:600 13px 'Segoe UI',Arial;color:#3ecf7a}}
+#hoja{{background:#f5f7fa;color:#1f2430;padding:22px 24px 16px;border-radius:14px;overflow:auto}}
+#hoja:fullscreen{{border-radius:0;padding:0;display:flex;align-items:flex-start;justify-content:center;overflow:hidden}}
+#hoja:fullscreen #lienzo{{transform-origin:top center}}#hoja.exp{{border-radius:0}}
+#lienzo{{display:inline-block;min-width:100%}}
+.tit{{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:16px}}
+.tit h1{{margin:0;font-size:28px;font-weight:800;color:#16233b}}.tit p{{margin:4px 0 0;font-size:15px;color:#5b6474}}
+.tit .f{{background:#e53935;color:#fff;font-size:26px;font-weight:800;padding:8px 26px;border-radius:10px}}
+.cols{{display:grid;grid-template-columns:auto auto;gap:18px;align-items:start;justify-content:center}}
+.der{{display:flex;flex-direction:column;gap:18px}}
+.tb{{background:#fff;border:1px solid #e3e7ee;border-radius:14px;overflow:hidden;box-shadow:0 2px 6px rgba(20,30,50,.06)}}
+.th{{background:#178a4f;color:#fff;font-weight:800;font-size:15px;letter-spacing:.04em;text-transform:uppercase;padding:9px 14px}}
+.der .tb:first-child .th{{background:#2f7fd1}}.der .tb:last-child .th{{background:#e39b17}}
+table{{border-collapse:collapse;font-size:15.5px;width:100%}}
+th,td{{padding:7px 12px;white-space:nowrap;border-bottom:1px solid #edf0f4;text-align:right}}
+th{{background:#f1f3f6;font-weight:700;text-align:center}}th.lt,td.lt{{text-align:left}}td.lt{{font-weight:600}}
+th.vr,td.vr{{text-align:center}}
+.chip{{display:inline-block;min-width:34px;font-size:12px;font-weight:800;padding:2px 7px;border-radius:7px}}
+td.n{{font-variant-numeric:tabular-nums}}
+td.ab{{min-width:160px;padding:6px 12px}}.abw{{display:flex;align-items:center;gap:8px;justify-content:flex-end}}
+td.ab .bb{{display:block;flex:0 0 96px;width:96px;height:9px;border-radius:5px;background:#e3e7ee}}
+td.ab .bb i{{display:block;height:9px;border-radius:5px}}td.ab span{{display:block;width:48px;text-align:right;font-weight:700;font-size:14px}}
+td.ab.no{{background:#fde8e8}}td.ab.no i{{background:#e57373}}td.ab.no span{{color:#c62828}}
+td.ab.si{{background:#dff5e6}}td.ab.si i{{background:#1aa36f}}td.ab.si span{{color:#14804a}}
+td.es{{text-align:left;font-weight:600;font-size:14px}}td.es i{{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:1px;background:#b9bfc9}}
+td.es.fin{{color:#14804a}}td.es.fin i{{background:#1aa36f}}td.es.pro{{color:#b26a00}}td.es.pro i{{background:#e39b17}}td.es.ini{{color:#7a8291}}
+tr.tg td{{background:#1f2a3a;color:#fff;font-weight:800;font-size:17px;padding:10px 12px;border-top:3px solid #e39b17}}
+tr.tg td:first-child{{text-align:left}}tr.tg td.tt{{background:#e53935;font-size:19px}}
+tr.tg td.ab{{background:#1f2a3a}}tr.tg td.ab .bb{{background:#3a475c}}tr.tg td.ab span{{color:#fff}}
+.pie{{font-size:12.5px;color:#7a8291;margin-top:12px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}}
+</style></head><body>
+<div class='bar'><button class='p' onclick='pant()'>⛶ Pantalla completa</button><button onclick='img()'>⬇ Imagen HD</button>
+<button onclick='copiar()'>📋 Copiar imagen</button><span id='msg' class='msg'></span></div>
+<div id='hoja'><div id='lienzo'>
+<div class='tit'><div><h1>AVANCE POR LOTE, VARIEDAD Y TEST BLOCK</h1>
+<p>Cajas equivalentes en packing vs proyección 23-Oct · avance rojo: aún no llega · verde: llegó o pasó</p></div>
+<div class='f'>Hasta {x['fin']:%d/%m}</div></div>
+<div class='cols'>{t1}<div class='der'>{t2}{t3}</div></div>
+<div class='pie'><span>Test block: FN = Sugra 49 · RR = Sugra 53 · S2 = Sugra 62 · S6 = Sugra 60 · SE = Sugra 63</span>
+<span>El Pedregal · Control de Calidad</span></div>
+</div></div>
+<script>
+function ajustar(){{const h=document.getElementById('hoja'),l=document.getElementById('lienzo');
+ if(document.fullscreenElement===h){{l.style.transform='none';const s=Math.min(window.innerWidth/(l.scrollWidth+40),window.innerHeight/(l.scrollHeight+40));
+ l.style.transform='scale('+s+')';l.style.marginTop='20px'}}else{{l.style.transform='none';l.style.marginTop='0'}}}}
+async function pant(){{const e=document.getElementById('hoja');try{{if(document.fullscreenElement){{await document.exitFullscreen();return}}await e.requestFullscreen()}}catch(x){{}}}}
+document.addEventListener('fullscreenchange',()=>setTimeout(ajustar,100));window.addEventListener('resize',()=>setTimeout(ajustar,100));
+async function captura(){{const e=document.getElementById('hoja');const w=e.style.overflow;e.style.overflow='visible';e.classList.add('exp');
+const W=e.scrollWidth+40,s=Math.max(1.6,Math.min(3,4096/W));
+try{{return await html2canvas(e,{{scale:s,backgroundColor:'#f5f7fa',logging:false,windowWidth:W}})}}finally{{e.style.overflow=w;e.classList.remove('exp')}}}}
+function aviso(t){{const m=document.getElementById('msg');m.textContent=t;clearTimeout(window._t);window._t=setTimeout(()=>m.textContent='',6000)}}
+function bajar(c){{const a=document.createElement('a');a.download='avance_lote_variedad_{x['fin']:%d%m}.png';a.href=c.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove()}}
 async function img(){{if(!window.html2canvas)return;bajar(await captura())}}
 async function copiar(){{if(!window.html2canvas)return;aviso('Preparando…');const pr=captura();
 try{{await navigator.clipboard.write([new ClipboardItem({{'image/png':pr.then(c=>new Promise(r=>c.toBlob(r,'image/png')))}})]);aviso('✅ Copiada: pégala con Ctrl+V')}}

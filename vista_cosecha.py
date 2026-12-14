@@ -1052,6 +1052,13 @@ def vista_packing():
         estado = {}
     r = ap.datos(d, g, estado)
     components.html(ap.html(r, nom or ""), height=470 + 46 * (len(r["filas"]) + 1), scrolling=True)
+    # ---- segundo reporte: por lote, por variedad y test block (para copiar y pegar en una sola imagen)
+    html("<div class='pd-band' style='margin:26px 0 8px'>Avance por lote, variedad y test block</div>")
+    try:
+        x = ap.resumen(d, r, proyeccion._archivo())
+        components.html(ap.html_resumen(x), height=330 + 50 * (len(x["lotes"]) + 1), scrolling=True)
+    except Exception as e:
+        st.warning(f"No se pudo armar el resumen por variedad: {e}")
 
 
 def vista_directorio(lotes_visibles):

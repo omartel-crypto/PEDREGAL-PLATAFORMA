@@ -1038,6 +1038,16 @@ def vista_packing():
     st.download_button("⬇  Descargar LOTE_PACKING.html (para subir a GitHub / Streamlit)",
                        cj.html_completo(cj.html_packing(d, "auto", f"actualizado {pd.Timestamp.now():%d/%m/%Y}", cal)),
                        file_name="LOTE_PACKING.html", mime="text/html")
+    # ---- avance de cosecha para compartir (proyeccion 23-Oct vs ejecutado, semanas y ultimos 7 dias)
+    import avance_packing as ap
+    import proyeccion
+    html("<div class='pd-band' style='margin:26px 0 8px'>Avance de cosecha · para compartir</div>")
+    try:
+        g, _, nom = proyeccion.datos()
+    except Exception:
+        g, nom = None, ""
+    r = ap.datos(d, g)
+    components.html(ap.html(r, nom or ""), height=470 + 46 * (len(r["filas"]) + 1), scrolling=True)
 
 
 def vista_directorio(lotes_visibles):

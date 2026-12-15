@@ -23,12 +23,12 @@ CSS_BANDA = """.banda{display:grid;grid-template-columns:auto minmax(0,1fr) auto
 
 CSS_KPI = """.ks{display:grid;grid-template-columns:repeat(4,minmax(330px,1fr));gap:16px;margin-bottom:18px}
 .k{position:relative;overflow:hidden;display:flex;align-items:center;gap:16px;color:#fff;border-radius:14px;padding:18px 22px;
-  background:linear-gradient(120deg,#6e0e1c 0%,#9b1326 60%,#b3172c 100%);box-shadow:0 6px 16px rgba(110,14,28,.22)}
+  background:linear-gradient(120deg,#1b2433 0%,#26344a 60%,#2f4058 100%);box-shadow:0 6px 16px rgba(20,30,50,.25)}
 .k:after{content:'';position:absolute;right:-30px;top:-30px;width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,.07)}
 .k .v{font-size:50px;font-weight:800;line-height:1;white-space:nowrap;letter-spacing:-.01em;flex:0 0 auto}
 .k .v.largo{font-size:42px}
 .k .t{border-left:1px solid rgba(255,255,255,.35);padding-left:16px;min-width:0;flex:1;position:relative;z-index:1}.k .d{white-space:nowrap}
-.k .l{font-size:17px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;line-height:1.25;color:#ffd54f}
+.k .l{font-size:17px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;line-height:1.25;color:#dfe6f1}
 .k .d{font-size:16px;font-weight:800;color:#ffd54f;margin-top:4px}.k .s{font-size:13.5px;opacity:.9;margin-top:2px}
 .k .avb{height:8px;border-radius:4px;background:rgba(255,255,255,.25);margin-top:8px;width:100%;max-width:170px}
 .k .avb i{display:block;height:8px;border-radius:4px;background:#7ee2a8}"""

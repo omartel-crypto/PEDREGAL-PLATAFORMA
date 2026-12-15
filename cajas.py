@@ -55,9 +55,12 @@ def leer(lote_ids, carpeta=CARPETA):
     d = pd.concat(partes, ignore_index=True)
     d["fecha"] = pd.to_datetime(d["fecha"].astype(str).str[:10], errors="coerce")
     d = d.dropna(subset=["fecha"])
-    # si varios archivos traen el mismo dia, vale el archivo mas nuevo
-    ult = d.groupby("fecha")["_mt"].transform("max")
-    d = d[d["_mt"] == ult]
+    # si varios archivos traen el mismo dia, vale UN solo archivo: el que llega a la fecha mas reciente
+    # (en linea todos los archivos tienen la misma hora de modificacion, por eso no basta con la hora)
+    rk = (d.groupby("_archivo").agg(fmax=("fecha", "max"), mt=("_mt", "max")).reset_index()
+          .sort_values(["fmax", "mt", "_archivo"]).reset_index(drop=True))
+    d["_rk"] = d["_archivo"].map({a: i for i, a in enumerate(rk["_archivo"])})
+    d = d[d["_rk"] == d.groupby("fecha")["_rk"].transform("max")].drop(columns="_rk")
     for c in ("cajas_eq", "cajas", "kg"):
         if c in d:
             d[c] = pd.to_numeric(d[c], errors="coerce").fillna(0)

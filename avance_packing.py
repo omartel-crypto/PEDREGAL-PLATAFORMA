@@ -34,6 +34,17 @@ CSS_KPI = """.ks{display:grid;grid-template-columns:repeat(4,minmax(330px,1fr));
 .k .avb i{display:block;height:8px;border-radius:4px;background:#7ee2a8}"""
 
 
+CSS_AV = """td.ab{min-width:190px;padding:6px 14px}.abw{display:flex;align-items:center;gap:10px;justify-content:center}
+td.ab .bb{display:block;flex:0 0 120px;width:120px;height:14px;border-radius:7px;background:#f3e3e6}
+td.ab .bb i{display:block;height:14px;border-radius:7px;background:linear-gradient(90deg,#e7a1ab,#b3172c)}
+td.ab span{display:block;width:58px;text-align:left;font-weight:700;font-size:14.5px;color:#8e1023}
+td.ab.si .bb{background:#d9f2e2}td.ab.si .bb i{background:linear-gradient(90deg,#7fd8a3,#139a5b)}td.ab.si span{color:#13804a}
+td.es{text-align:center}td.es i{display:none}
+td.es .b{display:inline-block;padding:3px 12px;border-radius:999px;font-size:13px;font-weight:600;min-width:86px;text-align:center}
+td.es.fin .b{background:#e3f4e9;color:#1b7a45}td.es.pro .b{background:#fbe8eb;color:#a3112a}td.es.ini .b{background:#eef0f3;color:#8a919c}
+tr.tg td.ab{background:#5e0d18}tr.tg td.ab .bb{background:#86303c}tr.tg td.ab .bb i{background:#fff}tr.tg td.ab span{color:#fff}"""
+
+
 def _kpi(valor, etiqueta, destacado="", sub="", extra=""):
     largo = " largo" if len(str(valor)) > 7 else ""         # numeros largos (1,149,579) un poco mas chicos
     return (f"<div class='k'><div class='v{largo}'>{valor}</div><div class='t'><div class='l'>{escape(etiqueta)}</div>"
@@ -149,7 +160,7 @@ def html(r, nombre_prog=""):
             return "<td class='ab'></td>"
         ok = p >= 100                                    # llego o paso la proyeccion: verde suave; si no: rojo suave
         return (f"<td class='ab {'si' if ok else 'no'}'><div class='abw'><div class='bb'><i style='width:{min(100.0, p):.0f}%'></i></div>"
-                f"<span>{p:.0f}%</span></div></td>")
+                f"<span>{p:.0f}%{' ✓' if ok else ''}</span></div></td>")
 
     cuerpo = ""
     for f in F:
@@ -162,7 +173,7 @@ def html(r, nombre_prog=""):
                    + "".join(f"<td class='sm'>{_n(f['sem'][x])}</td>" for x in S)
                    + "".join(f"<td class='dd'>{_n(f['dia'][x])}</td>" for x in U)
                    + f"<td class='rr tt'>{_n(f['total'])}</td><td class='rr'>{_n(f['proy'])}</td>" + avance(avl)
-                   + (f"<td class='rr es {'fin' if est == 'FIN' else 'pro'}'><i></i>{'Terminado' if est == 'FIN' else 'En proceso'}</td>" if est else "<td class='rr es'></td>")
+                   + (f"<td class='rr es {'fin' if est == 'FIN' else 'pro'}'><span class='b'>{'Terminado' if est == 'FIN' else 'En proceso'}</span></td>" if est else "<td class='rr es'></td>")
                    + "</tr>")
     sum_p = sum(f["proy"] or 0 for f in F)
     cuerpo += ("<tr class='tg'><td colspan='2'>Total general</td>"
@@ -187,26 +198,21 @@ body{{margin:0;background:transparent;font-family:'Segoe UI',Arial,sans-serif}}
 {CSS_KPI}
 .tb{{background:#fff;border:1px solid #e3e7ee;border-radius:14px;overflow:hidden;box-shadow:0 2px 6px rgba(20,30,50,.06)}}
 table{{border-collapse:collapse;font-size:16px;width:100%;color:#14171f}}
-th,td{{padding:7px 12px;text-align:right;white-space:nowrap;border-bottom:1px solid #edf0f4}}
+th,td{{padding:7px 12px;text-align:center;white-space:nowrap;border-bottom:1px solid #edf0f4}}
 td+td,th+th{{border-left:1px solid #edf0f4}}
 th{{font-weight:600;text-align:center;vertical-align:bottom;color:#1f2430;background:#f1f3f6}}
 th small{{display:block;font-weight:400;font-size:12.5px}}th b{{display:block;font-weight:700}}
 tr.g th{{color:#fff;font-weight:700;font-size:14px;letter-spacing:.04em;text-transform:uppercase;padding:9px}}
 tr.g th.g0{{background:#f6eef0}}tr.g th.gs{{background:#7a1020}}tr.g th.gd{{background:#a3112a}}tr.g th.gr{{background:#c8102e}}
 th.sm,th.dd,th.rr{{background:#f6eef0}}th.sm.ant{{background:#efe2e5}}th small{{color:#7a5a60}}
-td.lt,th.lt{{text-align:left}}th.lt{{font-weight:700}}td.lt{{font-weight:600}}
+td.lt,th.lt{{text-align:left}}th.lt{{font-weight:700}}td.lt{{font-weight:600}}td.n{{font-weight:400}}
 th.vr,td.vr{{text-align:center}}
 .chip{{display:inline-block;min-width:30px;font-size:12.5px;font-weight:700;color:#5b6474;background:none!important}}
-td.rr{{background:#fafafb}}td.tt{{font-weight:800}}
-td.ab{{min-width:170px;padding:6px 12px}}.abw{{display:flex;align-items:center;gap:8px;justify-content:flex-end}}
-td.ab .bb{{display:block;flex:0 0 104px;width:104px;height:9px;border-radius:5px;background:#e3e7ee}}
-td.ab .bb i{{display:block;height:9px;border-radius:5px}}td.ab span{{display:block;width:48px;text-align:right;font-weight:700;font-size:14px}}
-td.ab.no i{{background:#9aa5b5}}td.ab.no span{{color:#1f2430}}
-td.ab.si{{background:#e3f5e9}}td.ab.si i{{background:#1aa36f}}td.ab.si span{{color:#14804a}}
-td.es{{text-align:left;font-size:14px;color:#5b6474}}td.es i{{display:none}}td.es.fin{{color:#1f2430;font-weight:700}}
-tr.tg td{{background:#5e0d18;color:#fff;font-weight:800;border-left-color:#7a1a26;font-size:18px;padding:11px 12px}}
+td.rr{{background:#fafafb}}td.tt{{font-weight:700}}td{{font-weight:400}}
+{CSS_AV}
+tr.tg td{{background:#5e0d18;color:#fff;font-weight:700;border-left-color:#7a1a26;font-size:18px;padding:11px 12px}}
 tr.tg td:first-child{{text-align:left}}tr.tg td.tt{{background:#e53935;font-size:21px}}
-tr.tg td.ab{{background:#5e0d18}}tr.tg td.ab .bb{{background:#86303c}}tr.tg td.ab i{{background:#fff}}tr.tg td.ab span{{color:#fff}}
+
 .pie{{font-size:12.5px;color:#7a8291;margin-top:10px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}}
 </style></head><body>
 <div class='bar'><button class='p' onclick='pant()'>⛶ Pantalla completa</button><button onclick='img()'>⬇ Imagen HD</button>
@@ -314,12 +320,12 @@ def _av_td(ejec, proy):
     p = ejec / proy * 100
     ok = p >= 100
     return (f"<td class='ab {'si' if ok else 'no'}'><div class='abw'><div class='bb'><i style='width:{min(100.0, p):.0f}%'></i></div>"
-            f"<span>{p:.0f}%</span></div></td>")
+            f"<span>{p:.0f}%{' ✓' if ok else ''}</span></div></td>")
 
 
 def _est_td(est):
     cls = {"Terminado": "fin", "En proceso": "pro", "Por iniciar": "ini"}.get(est, "")
-    return f"<td class='es {cls}'><i></i>{est}</td>" if est else "<td class='es'></td>"
+    return f"<td class='es {cls}'><span class='b'>{est}</span></td>" if est else "<td class='es'></td>"
 
 
 def html_resumen(x):
@@ -375,26 +381,20 @@ body{{margin:0;background:transparent;font-family:'Segoe UI',Arial,sans-serif}}
 #lienzo{{display:inline-block;min-width:100%}}
 {CSS_BANDA}
 {CSS_KPI}
-.cols{{display:grid;grid-template-columns:auto auto;gap:18px;align-items:start;justify-content:start}}
+.cols{{display:flex;gap:18px;align-items:flex-start}}.cols>.tb,.der{{flex:0 0 auto}}.tb table{{width:auto;min-width:100%}}
 .der{{display:flex;flex-direction:column;gap:18px}}
 .tb{{background:#fff;border:1px solid #e3e7ee;border-radius:14px;overflow:hidden;box-shadow:0 2px 6px rgba(20,30,50,.06)}}
 .th{{background:#a3112a;color:#fff;font-weight:800;font-size:15px;letter-spacing:.04em;text-transform:uppercase;padding:10px 14px}}
 table{{border-collapse:collapse;font-size:16.5px;width:100%;color:#14171f}}
-th,td{{padding:7px 12px;white-space:nowrap;border-bottom:1px solid #edf0f4;text-align:right}}
-th{{background:#f6eef0;font-weight:700;text-align:center}}th.lt,td.lt{{text-align:left}}td.lt{{font-weight:600}}
+th,td{{padding:7px 12px;white-space:nowrap;border-bottom:1px solid #edf0f4;text-align:center}}
+th{{background:#f6eef0;font-weight:700;text-align:center}}th.lt,td.lt{{text-align:left}}td.lt{{font-weight:600}}td.n{{font-weight:400}}
 th.vr,td.vr{{text-align:center}}
 .chip{{display:inline-block;min-width:30px;font-size:12.5px;font-weight:700;color:#5b6474}}
 td.n{{font-variant-numeric:tabular-nums}}
-td.ab{{min-width:160px;padding:6px 12px}}.abw{{display:flex;align-items:center;gap:8px;justify-content:flex-end}}
-td.ab .bb{{display:block;flex:0 0 96px;width:96px;height:9px;border-radius:5px;background:#e3e7ee}}
-td.ab .bb i{{display:block;height:9px;border-radius:5px}}td.ab span{{display:block;width:48px;text-align:right;font-weight:700;font-size:14px}}
-td.ab.no i{{background:#9aa5b5}}td.ab.no span{{color:#1f2430}}
-td.ab.si{{background:#e3f5e9}}td.ab.si i{{background:#1aa36f}}td.ab.si span{{color:#14804a}}
-td.es{{text-align:left;font-size:14px;color:#5b6474}}td.es i{{display:none}}
-td.es.fin{{color:#1f2430;font-weight:700}}td.es.ini{{color:#a0a6b0}}
-tr.tg td{{background:#5e0d18;color:#fff;font-weight:800;font-size:17px;padding:10px 12px}}
+{CSS_AV}
+tr.tg td{{background:#5e0d18;color:#fff;font-weight:700;font-size:17px;padding:10px 12px}}
 tr.tg td:first-child{{text-align:left}}tr.tg td.tt{{background:#e53935;font-size:19px}}
-tr.tg td.ab{{background:#5e0d18}}tr.tg td.ab .bb{{background:#86303c}}tr.tg td.ab i{{background:#fff}}tr.tg td.ab span{{color:#fff}}
+
 .pie{{font-size:12.5px;color:#7a8291;margin-top:12px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}}
 </style></head><body>
 <div class='bar'><button class='p' onclick='pant()'>⛶ Pantalla completa</button><button onclick='img()'>⬇ Imagen HD</button>

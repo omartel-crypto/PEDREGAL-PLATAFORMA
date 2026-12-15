@@ -28,7 +28,7 @@ CSS_KPI = """.ks{display:grid;grid-template-columns:repeat(4,minmax(330px,1fr));
 .k .v{font-size:50px;font-weight:800;line-height:1;white-space:nowrap;letter-spacing:-.01em;flex:0 0 auto}
 .k .v.largo{font-size:42px}
 .k .t{border-left:1px solid rgba(255,255,255,.35);padding-left:16px;min-width:0;flex:1;position:relative;z-index:1}.k .d{white-space:nowrap}
-.k .l{font-size:17px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;line-height:1.25}
+.k .l{font-size:17px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;line-height:1.25;color:#ffd54f}
 .k .d{font-size:16px;font-weight:800;color:#ffd54f;margin-top:4px}.k .s{font-size:13.5px;opacity:.9;margin-top:2px}
 .k .avb{height:8px;border-radius:4px;background:rgba(255,255,255,.25);margin-top:8px;width:100%;max-width:170px}
 .k .avb i{display:block;height:8px;border-radius:4px;background:#7ee2a8}"""
@@ -53,7 +53,7 @@ def _kpi(valor, etiqueta, destacado="", sub="", extra=""):
 
 def _banda(titulo, sub, et, val):
     return (f"<div class='banda'><div class='mk'><div><div class='wm'>Pedregal</div><div class='tg'>the fruit company</div></div>{UVA}</div>"
-            f"<div class='ttl'><h1>{escape(titulo)}</h1><div class='sub'>{escape(sub)}</div></div>"
+            f"<div class='ttl'><h1>{escape(titulo)}</h1>" + (f"<div class='sub'>{escape(sub)}</div>" if sub else "") + "</div>"
             f"<div class='der'><span>{escape(et)}</span><b>{escape(val)}</b></div></div>")
 
 
@@ -217,7 +217,7 @@ tr.tg td:first-child{{text-align:left}}tr.tg td.tt{{background:#e53935;font-size
 <div class='bar'><button class='p' onclick='pant()'>⛶ Pantalla completa</button><button onclick='img()'>⬇ Imagen HD</button>
 <button onclick='copiar()'>📋 Copiar imagen</button><span id='msg' class='msg'></span></div>
 <div id='hoja'><div id='lienzo'>
-{_banda("Reporte de cosecha y packing", "Monitoreo de avance y proyección de campaña · cajas equivalentes", "Datos al", f"{r['fin']:%d/%m/%Y}")}
+{_banda("Status de cajas cosechadas 2026 - 2027", "", "Datos al", f"{r['fin']:%d/%m/%Y}")}
 {tarjetas}
 <div class='tb'><table>{h1}{cuerpo}</table></div>
 <div class='pie'><span>{nota}{leyenda} · Avance = ejecutado ÷ proyección 23-Oct del lote (en verde: llegó o pasó)</span>
@@ -233,7 +233,7 @@ async function captura(){{const e=document.getElementById('hoja');const w=e.styl
 const W=e.scrollWidth+40,s=Math.max(1.6,Math.min(3,4096/W));
 try{{return await html2canvas(e,{{scale:s,backgroundColor:'#f5f7fa',logging:false,windowWidth:W}})}}finally{{e.style.overflow=w;e.classList.remove('exp')}}}}
 function aviso(t){{const m=document.getElementById('msg');m.textContent=t;clearTimeout(window._t);window._t=setTimeout(()=>m.textContent='',6000)}}
-function bajar(c){{const a=document.createElement('a');a.download='reporte_cosecha_packing_{r['fin']:%d%m}.png';a.href=c.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove()}}
+function bajar(c){{const a=document.createElement('a');a.download='status_cajas_cosechadas_{r['fin']:%d%m}.png';a.href=c.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove()}}
 async function img(){{if(!window.html2canvas)return;bajar(await captura())}}
 async function copiar(){{if(!window.html2canvas)return;aviso('Preparando…');const pr=captura();
 try{{await navigator.clipboard.write([new ClipboardItem({{'image/png':pr.then(c=>new Promise(r=>c.toBlob(r,'image/png')))}})]);aviso('✅ Copiada: pégala con Ctrl+V')}}

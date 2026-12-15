@@ -2585,6 +2585,8 @@ def _excel_base_bayas(lotes, tipo="trad"):
         m[nombres[c]] = num(c)
     m["% " + U["buenas"]] = buenas / usado
     m["% Desgrane"] = desg / usado
+    for c in defs:                         # % de cada defecto en la muestra
+        m["% " + nombres[c]] = num(c) / usado
     m["% Total defectos"] = sum(num(c) for c in defs) / usado
     m = m.sort_values(["Fecha", "Variedad", "Lote", "Hora"]).reset_index(drop=True)
     # resumen por fecha y lote: % sobre el total de bayas (corregido) de esas muestras

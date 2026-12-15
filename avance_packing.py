@@ -230,9 +230,12 @@ function ajustar(){{const h=document.getElementById('hoja'),l=document.getElemen
  l.style.transform='scale('+s+')';l.style.marginTop='20px'}}else{{l.style.transform='none';l.style.marginTop='0'}}}}
 async function pant(){{const e=document.getElementById('hoja');try{{if(document.fullscreenElement){{await document.exitFullscreen();return}}await e.requestFullscreen()}}catch(x){{}}}}
 document.addEventListener('fullscreenchange',()=>setTimeout(ajustar,100));window.addEventListener('resize',()=>setTimeout(ajustar,100));
-async function captura(){{const e=document.getElementById('hoja');const w=e.style.overflow;e.style.overflow='visible';e.classList.add('exp');
-const W=e.scrollWidth+40,s=Math.max(1.6,Math.min(3,4096/W));
-try{{return await html2canvas(e,{{scale:s,backgroundColor:'#f5f7fa',logging:false,windowWidth:W}})}}finally{{e.style.overflow=w;e.classList.remove('exp')}}}}
+async function captura(){{const e=document.getElementById('hoja'),l=document.getElementById('lienzo');
+const w=e.style.overflow,ww=e.style.width;e.style.overflow='visible';e.classList.add('exp');
+// la hoja toma el ancho COMPLETO del contenido (aunque la pantalla sea angosta): la imagen sale entera
+e.style.width=(l.scrollWidth+4)+'px';e.style.boxSizing='content-box';const W=e.offsetWidth;const s=Math.max(1.6,Math.min(3,4096/W));
+try{{return await html2canvas(e,{{scale:s,backgroundColor:'#f5f7fa',logging:false,windowWidth:W+80}})}}
+finally{{e.style.overflow=w;e.style.width=ww;e.classList.remove('exp')}}}}
 function aviso(t){{const m=document.getElementById('msg');m.textContent=t;clearTimeout(window._t);window._t=setTimeout(()=>m.textContent='',6000)}}
 function bajar(c){{const a=document.createElement('a');a.download='status_cajas_cosechadas_{r['fin']:%d%m}.png';a.href=c.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove()}}
 async function img(){{if(!window.html2canvas)return;bajar(await captura())}}
@@ -412,9 +415,12 @@ function ajustar(){{const h=document.getElementById('hoja'),l=document.getElemen
  l.style.transform='scale('+s+')';l.style.marginTop='20px'}}else{{l.style.transform='none';l.style.marginTop='0'}}}}
 async function pant(){{const e=document.getElementById('hoja');try{{if(document.fullscreenElement){{await document.exitFullscreen();return}}await e.requestFullscreen()}}catch(x){{}}}}
 document.addEventListener('fullscreenchange',()=>setTimeout(ajustar,100));window.addEventListener('resize',()=>setTimeout(ajustar,100));
-async function captura(){{const e=document.getElementById('hoja');const w=e.style.overflow;e.style.overflow='visible';e.classList.add('exp');
-const W=e.scrollWidth+40,s=Math.max(1.6,Math.min(3,4096/W));
-try{{return await html2canvas(e,{{scale:s,backgroundColor:'#f5f7fa',logging:false,windowWidth:W}})}}finally{{e.style.overflow=w;e.classList.remove('exp')}}}}
+async function captura(){{const e=document.getElementById('hoja'),l=document.getElementById('lienzo');
+const w=e.style.overflow,ww=e.style.width;e.style.overflow='visible';e.classList.add('exp');
+// la hoja toma el ancho COMPLETO del contenido (aunque la pantalla sea angosta): la imagen sale entera
+e.style.width=(l.scrollWidth+4)+'px';e.style.boxSizing='content-box';const W=e.offsetWidth;const s=Math.max(1.6,Math.min(3,4096/W));
+try{{return await html2canvas(e,{{scale:s,backgroundColor:'#f5f7fa',logging:false,windowWidth:W+80}})}}
+finally{{e.style.overflow=w;e.style.width=ww;e.classList.remove('exp')}}}}
 function aviso(t){{const m=document.getElementById('msg');m.textContent=t;clearTimeout(window._t);window._t=setTimeout(()=>m.textContent='',6000)}}
 function bajar(c){{const a=document.createElement('a');a.download='avance_lote_variedad_{x['fin']:%d%m}.png';a.href=c.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove()}}
 async function img(){{if(!window.html2canvas)return;bajar(await captura())}}

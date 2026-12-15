@@ -1092,6 +1092,12 @@ def vista_packing():
         components.html(ap.html_resumen(x), height=330 + 50 * (len(x["lotes"]) + 1), scrolling=True)
     except Exception as e:
         st.warning(f"No se pudo armar el resumen por variedad: {e}")
+    # ---- tercer reporte: comportamiento de cajas procesadas por semana y por dia (lineas)
+    html("<div class='pd-band' style='margin:26px 0 8px'>Cajas procesadas por semana y por día</div>")
+    try:
+        components.html(ap.html_lineas(ap.datos_lineas(d)), height=980, scrolling=True)
+    except Exception as e:
+        st.warning(f"No se pudo armar el gráfico por semana y día: {e}")
 
 
 def vista_directorio(lotes_visibles):

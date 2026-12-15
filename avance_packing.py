@@ -434,3 +434,92 @@ async function copiar(){{if(!window.html2canvas)return;aviso('Preparando…');co
 try{{await navigator.clipboard.write([new ClipboardItem({{'image/png':pr.then(c=>new Promise(r=>c.toBlob(r,'image/png')))}})]);aviso('✅ Copiada: pégala con Ctrl+V')}}
 catch(x){{bajar(await pr);aviso('Tu navegador no deja copiar aquí: se descargó la imagen')}}}}
 </script></body></html>"""
+
+
+# ---------------------------------------------------------------- tercer reporte: comportamiento por semana y por dia
+def datos_lineas(d):
+    """Cajas equivalentes procesadas por semana (WEEKNUM 21 = ISO) y por dia con packing."""
+    d = d.copy()
+    d["fecha"] = pd.to_datetime(d["fecha"]).dt.normalize()
+    s = d.groupby("fecha")["cajas_eq"].sum()
+    s = s[s > 0].sort_index()
+    iso = s.index.isocalendar()
+    sem = s.groupby([iso["year"].values, iso["week"].values]).agg(["sum", "size"])
+    fin = s.index.max()
+    sems = []
+    for (a, w), f in sem.iterrows():
+        dias = s.index[(iso["year"].values == a) & (iso["week"].values == w)]
+        rango = f"{dias.min():%d/%m}" if dias.min() == dias.max() else f"{dias.min():%d/%m}–{dias.max():%d/%m}"
+        sems.append({"lab": [f"Sem {w}", rango], "v": round(float(f["sum"])),
+                     "dias": int(f["size"]), "curso": bool(fin == dias.max() and fin.weekday() < 6)})
+    dias = [{"lab": [DIAS[x.weekday()], f"{x:%d/%m}"], "v": round(float(v))} for x, v in s.items()]
+    return {"sem": sems, "dia": dias, "fin": fin, "tot": float(s.sum()), "prom": float(s.mean()) if len(s) else 0.0,
+            "n": len(s)}
+
+
+def html_lineas(x):
+    import json
+    js = json.dumps({"sem": x["sem"], "dia": x["dia"]})
+    sm = x["sem"][-1] if x["sem"] else None
+    return f"""<!doctype html><html><head><meta charset='utf-8'>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+body{{margin:0;background:transparent;font-family:'Segoe UI',Arial,sans-serif}}
+.bar{{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px;align-items:center}}
+.bar button{{font:700 14px 'Segoe UI',Arial;padding:9px 16px;border-radius:10px;border:1px solid #ccc;background:#fff;color:#111;cursor:pointer}}
+.bar button.p{{background:#c8102e;color:#fff;border-color:#c8102e}}.bar .msg{{font:600 13px 'Segoe UI',Arial;color:#3ecf7a}}
+#hoja{{background:#f5f7fa;color:#1f2430;padding:22px 24px 16px;border-radius:14px}}
+#hoja:fullscreen{{border-radius:0;overflow:auto}}#hoja.exp{{border-radius:0}}
+{CSS_BANDA}
+.tb{{background:#fff;border:1px solid #e3e7ee;border-radius:14px;overflow:hidden;box-shadow:0 2px 6px rgba(20,30,50,.06);margin-bottom:18px}}
+.exp .tb{{box-shadow:none}}
+.th{{background:#a3112a;color:#fff;font-weight:800;font-size:15px;letter-spacing:.04em;text-transform:uppercase;padding:10px 14px;
+  display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}}
+.th span{{font-weight:600;text-transform:none;letter-spacing:0;opacity:.9}}
+.cv{{position:relative;height:340px;padding:14px 16px 10px}}
+.pie{{font-size:12.5px;color:#7a8291;margin-top:4px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}}
+</style></head><body>
+<div class='bar'><button class='p' onclick='pant()'>⛶ Pantalla completa</button><button onclick='img()'>⬇ Imagen HD</button>
+<button onclick='copiar()'>📋 Copiar imagen</button><span id='msg' class='msg'></span></div>
+<div id='hoja'>
+{_banda("Cajas procesadas por semana y por día", "", "Hasta", f"{x['fin']:%d/%m/%Y}")}
+<div class='tb'><div class='th'>Por semana<span>{"Semana " + sm["lab"][0][4:] + " en curso (" + str(sm["dias"]) + (" día)" if sm["dias"] == 1 else " días)") if sm and sm["curso"] else ""}</span></div>
+<div class='cv'><canvas id='cs'></canvas></div></div>
+<div class='tb'><div class='th'>Por día<span>Promedio {x["prom"]:,.0f} cajas por día con packing · {x["n"]} días</span></div>
+<div class='cv'><canvas id='cd'></canvas></div></div>
+<div class='pie'><span>Cajas equivalentes del diario de packing · solo días con packing</span><span>El Pedregal · Control de Calidad</span></div>
+</div>
+<script>
+const D={js}, PROM={x["prom"]:.0f};
+const k=v=>v>=1000?(v/1000).toFixed(1).replace('.0','')+'k':v;
+const etq={{id:'etq',afterDatasetsDraw(ch){{const m=ch.getDatasetMeta(0),c=ch.ctx,vs=ch.data.datasets[0].data,n=vs.length;
+ c.save();c.font='700 '+(n>40?10:12)+'px Segoe UI,Arial';c.fillStyle='#1f2430';c.textAlign='center';
+ if(ch.canvas.id=='cd'){{const a=ch.chartArea,y=ch.scales.y.getPixelForValue(PROM);c.strokeStyle='#e0a100';c.lineWidth=2;c.setLineDash([7,5]);
+  c.beginPath();c.moveTo(a.left,y);c.lineTo(a.right,y);c.stroke();c.setLineDash([]);c.fillStyle='#b07d00';c.textAlign='right';
+  c.fillText('Promedio '+Math.round(PROM).toLocaleString('en-US'),a.right,y-6);c.fillStyle='#1f2430';c.textAlign='center'}}
+ m.data.forEach((p,i)=>{{if(n>40&&i%2&&i!=n-1)return;c.fillText(ch.canvas.id=='cs'?Math.round(vs[i]).toLocaleString('en-US'):k(vs[i]),p.x,p.y-10)}});c.restore()}}}};
+function linea(id,L,V,ult){{return new Chart(document.getElementById(id),{{type:'line',
+ data:{{labels:L,datasets:[{{data:V,borderColor:'#a3112a',borderWidth:3,tension:0,fill:true,
+  backgroundColor:'rgba(163,17,42,.08)',pointRadius:V.map((v,i)=>i==V.length-1?7:4),
+  pointBackgroundColor:V.map((v,i)=>i==V.length-1&&ult?'#fff':'#a3112a'),pointBorderColor:'#a3112a',pointBorderWidth:2}}]}},plugins:[etq],
+ options:{{responsive:true,maintainAspectRatio:false,animation:false,layout:{{padding:{{top:24,right:10}}}},
+  plugins:{{legend:{{display:false}},tooltip:{{callbacks:{{title:c=>c[0].label.replace(',',' '),label:c=>' '+Math.round(c.parsed.y).toLocaleString('en-US')+' cajas'}}}}}},
+  scales:{{x:{{ticks:{{color:'#3a4150',font:{{size:11,weight:'600'}},autoSkip:L.length>45,maxRotation:0}},grid:{{display:false}}}},
+   y:{{beginAtZero:true,ticks:{{color:'#7a8291',callback:v=>k(v)}},grid:{{color:'#edf0f4'}}}}}}}}}})}}
+linea('cs',D.sem.map(s=>s.lab),D.sem.map(s=>s.v),D.sem.length&&D.sem[D.sem.length-1].curso);
+linea('cd',D.dia.map(s=>s.lab),D.dia.map(s=>s.v),false);
+async function pant(){{const e=document.getElementById('hoja');try{{if(document.fullscreenElement){{await document.exitFullscreen();return}}await e.requestFullscreen()}}catch(x){{}}}}
+async function captura(){{const e=document.getElementById('hoja');const st=e.getAttribute('style')||'';window.scrollTo(0,0);
+ e.classList.add('exp');e.style.cssText=st+';position:absolute;left:0;top:0;z-index:9999;width:1500px';
+ Object.values(Chart.instances).forEach(c=>c.resize());await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+ try{{return await html2canvas(e,{{scale:2.6,backgroundColor:'#f5f7fa',logging:false,windowWidth:e.offsetWidth+40,windowHeight:e.offsetHeight+40,
+  scrollX:0,scrollY:0,x:0,y:0,width:e.offsetWidth,height:e.offsetHeight}})}}
+ finally{{e.setAttribute('style',st);e.classList.remove('exp');Object.values(Chart.instances).forEach(c=>c.resize())}}}}
+function aviso(t){{const m=document.getElementById('msg');m.textContent=t;clearTimeout(window._t);window._t=setTimeout(()=>m.textContent='',6000)}}
+function bajar(c){{const a=document.createElement('a');a.download='cajas_semana_dia_{x['fin']:%d%m}.png';a.href=c.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove()}}
+async function img(){{if(!window.html2canvas)return;bajar(await captura())}}
+async function copiar(){{if(!window.html2canvas)return;aviso('Preparando…');const pr=captura();
+try{{await navigator.clipboard.write([new ClipboardItem({{'image/png':pr.then(c=>new Promise(r=>c.toBlob(r,'image/png')))}})]);aviso('✅ Copiada: pégala con Ctrl+V')}}
+catch(x){{bajar(await pr);aviso('Tu navegador no deja copiar aquí: se descargó la imagen')}}}}
+</script></body></html>"""

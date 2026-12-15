@@ -2184,10 +2184,35 @@ DESCARTE_CON_RACIMOS = True       # por ahora la app de descarte muestra solo ba
 DESCARTE_CON_NUEVO = False        # por ahora se oculta el metodo nuevo de bayas; True = vuelve
 
 
-def vista_descarte(lotes_visibles, campania=""):
+def _boton_recarga_descarte(forzar, estado):
+    """Vuelve a traer de Pedregal la BD completa de descarte (correcciones y borrados de semanas anteriores)."""
+    import time
+    corriendo = bool(estado and estado.get("corriendo"))
+    _, c2 = st.columns([3, 1.3])
+    if c2.button("🔄  Traer BD completa", use_container_width=True, disabled=corriendo, key="desc_recarga",
+                 help="Baja de nuevo de Pedregal la BD completa de descarte (bayas y racimos) de la campaña. "
+                      "Úsalo cuando corrijan o borren muestras de semanas anteriores. Tarda 1 a 2 minutos."):
+        forzar()
+        st.session_state["desc_esperando"] = True
+        st.rerun()
+    if corriendo:
+        st.info("🔄 Trayendo la BD completa de descarte… (1 a 2 minutos). No cierres la página: se actualiza sola al terminar.")
+        time.sleep(5)
+        st.rerun()
+    elif st.session_state.pop("desc_esperando", False) and estado:
+        if estado.get("ok"):
+            st.cache_data.clear()
+            st.success(f"✅ BD completa de descarte actualizada ({estado.get('hora', '')}).")
+        else:
+            st.error(f"⚠️ No se pudo traer la BD completa: {estado.get('msg', '')}")
+
+
+def vista_descarte(lotes_visibles, campania="", forzar=None, estado=None):
     """Pagina de descarte: 1) Vista general (3 tablas: bayas tradicional, bayas nuevo, racimos)
     2) Detalle por lote (los 3 listados en una sola vista, con fechas y cuarteles)."""
     encabezado(("Descarte Bayas" if not DESCARTE_CON_RACIMOS else "Descarte Bayas y Racimos") + f" · Campaña {campania}", "El Pedregal\u00a0\u00a0\u00a0·\u00a0\u00a0\u00a0Control de Calidad")
+    if forzar is not None:
+        _boton_recarga_descarte(forzar, estado)
     tb, tr = tabla("desc_bayas"), tabla("desc_racimos")
     con = set(tb["lote_id"]) if not tb.empty else set()
     if DESCARTE_CON_RACIMOS:

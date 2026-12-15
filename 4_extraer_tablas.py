@@ -21,6 +21,8 @@ import re
 import sys
 import traceback
 
+RECARGA_DESDE = "2026-10-01"   # cada actualizacion normal vuelve a traer todo desde esta fecha
+
 DSN = "pedregal"
 DB = os.environ.get("PEDREGAL_DB") or os.path.join("datos", "pedregal.duckdb")   # en linea se trabaja sobre una copia
 CONFIG = "config_tablas.xlsx"
@@ -107,8 +109,14 @@ def main():
                 pass
         try:
             dias = None if a.completo or not fila["dias_recarga"].strip() else int(float(fila["dias_recarga"]))
-            if dias is not None and dias_rapido:
+            desde_env = os.environ.get("PEDREGAL_DESDE_RECARGA", "").strip()
+            if dias is not None and dias_rapido and not desde_env:
                 dias = min(dias, int(dias_rapido))
+            # se vuelve a traer todo desde octubre: asi entran las correcciones y borrados de semanas anteriores
+            desde_rec = desde_env or ("" if dias_rapido else RECARGA_DESDE)
+            if dias is not None and desde_rec:
+                import datetime as _dt
+                dias = max(dias, (_dt.date.today() - _dt.date.fromisoformat(desde_rec)).days)
             r = extraer(cur, db, en_athena[tabla], tabla, corto, fila["desde"].strip() or "2026-01-01",
                         fila["col_fecha"].strip() or None, dias)
         except Exception as e:  # una tabla con problemas no detiene a las demas

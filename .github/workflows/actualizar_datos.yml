@@ -6,6 +6,16 @@ on:
   schedule:
     - cron: "7 11-23,0,1 * * *"     # UTC = Lima + 5 h  ->  cada hora de 6:07 am a 8:07 pm
   workflow_dispatch:                # boton "Run workflow" para correrla a mano
+    inputs:
+      solo:
+        description: "Solo estas secciones (ej: Descarte). Vacio = todas"
+        required: false
+        default: ""
+      completo:
+        description: "Recargar desde el inicio de la campana (toda la data)"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -43,8 +53,9 @@ jobs:
           ATHENA_REGION: ${{ secrets.ATHENA_REGION }}
           ATHENA_S3: ${{ secrets.ATHENA_S3 }}
           ATHENA_WORKGROUP: ${{ secrets.ATHENA_WORKGROUP }}
+          PEDREGAL_SOLO_TABLAS: ${{ github.event.inputs.solo }}
         run: |
-          python 4_extraer_tablas.py
+          python 4_extraer_tablas.py ${{ github.event.inputs.completo == 'true' && '--completo' || '' }}
           grep -E "  OK|!!" resumen_tablas.txt || true
           grep -q "  OK" resumen_tablas.txt
 

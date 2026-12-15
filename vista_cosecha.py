@@ -528,7 +528,14 @@ def tabla(clave):
     d = _tabla(clave, _db_mtime())
     if clave in _TOT_CUADRE and _app_solo() in ("descarte", "descarte_dia"):
         d = _solo_cuadran(d, clave)
+        ocultar = RACIMOS_OCULTAR if clave == "desc_racimos" else ()
+        if ocultar and not d.empty:          # por ahora: lotes ocultos solo en racimos
+            n = pd.to_numeric(d["lote_id"].astype(str).str.extract(r"(\d+)")[0], errors="coerce")
+            d = d[~n.isin(ocultar)]
     return d
+
+
+RACIMOS_OCULTAR = (49, 50, 78)       # lotes que por ahora no se muestran en Descarte Racimos (pantalla y Excel)
 
 
 _TOT_CUADRE = {"desc_bayas": ("n-bayas-por-jaba", "n-bayas-buenas", "desgrane-de-bayas"),

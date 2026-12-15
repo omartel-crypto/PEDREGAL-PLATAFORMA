@@ -523,8 +523,34 @@ def _db_mtime():
 
 def tabla(clave):
     """Registros de la campana actual de una tabla de cosecha, con su lote y cuartel.
-    Se lee una sola vez por cada actualizacion de datos (se vuelve a leer solo si cambia la base)."""
-    return _tabla(clave, _db_mtime())
+    Se lee una sola vez por cada actualizacion de datos (se vuelve a leer solo si cambia la base).
+    En la app de Descarte (y Descarte por dia) solo entran las muestras de descarte que cuadran."""
+    d = _tabla(clave, _db_mtime())
+    if clave in _TOT_CUADRE and _app_solo() in ("descarte", "descarte_dia"):
+        d = _solo_cuadran(d, clave)
+    return d
+
+
+_TOT_CUADRE = {"desc_bayas": ("n-bayas-por-jaba", "n-bayas-buenas", "desgrane-de-bayas"),
+               "desc_racimos": ("racimos-por-jaba", "n-racimos-buenos", None)}
+
+
+def _app_solo():
+    try:
+        return (os.environ.get("PEDREGAL_SOLO") or str(st.query_params.get("app", ""))).lower()
+    except Exception:
+        return (os.environ.get("PEDREGAL_SOLO") or "").lower()
+
+
+def _solo_cuadran(d, clave):
+    """Deja solo las muestras donde buenas (+ desgrane) + todos los defectos = total de la cartilla."""
+    if d.empty:
+        return d
+    tot, bue, des = _TOT_CUADRE[clave]
+    num = lambda c: pd.to_numeric(d[c], errors="coerce").fillna(0) if c and c in d else pd.Series(0.0, index=d.index)
+    clas = num(bue) + num(des) + sum((num(c) for c in cc.columnas_defecto(d)), pd.Series(0.0, index=d.index))
+    cart = pd.to_numeric(d[tot], errors="coerce") if tot in d else clas
+    return d[(cart.round(0) == clas.round(0)) & (clas > 0)]
 
 
 @st.cache_data(max_entries=40, show_spinner=False)

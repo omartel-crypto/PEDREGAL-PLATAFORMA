@@ -2147,14 +2147,14 @@ def _ranking(df, col_total, col_buenos, color, unidad):
     html(CSS_DZ + f"<div class='dz-rk'>{filas}</div>")
 
 
-DESCARTE_CON_RACIMOS = False      # por ahora la app de descarte muestra solo bayas; True = vuelve el descarte de racimos
+DESCARTE_CON_RACIMOS = True       # por ahora la app de descarte muestra solo bayas; True = vuelve el descarte de racimos
 DESCARTE_CON_NUEVO = False        # por ahora se oculta el metodo nuevo de bayas; True = vuelve
 
 
 def vista_descarte(lotes_visibles, campania=""):
     """Pagina de descarte: 1) Vista general (3 tablas: bayas tradicional, bayas nuevo, racimos)
     2) Detalle por lote (los 3 listados en una sola vista, con fechas y cuarteles)."""
-    encabezado(("Descarte Bayas" if not DESCARTE_CON_RACIMOS else "Descarte de bayas y racimos") + f" · Campaña {campania}", "El Pedregal\u00a0\u00a0\u00a0·\u00a0\u00a0\u00a0Control de Calidad")
+    encabezado(("Descarte Bayas" if not DESCARTE_CON_RACIMOS else "Descarte Bayas y Racimos") + f" · Campaña {campania}", "El Pedregal\u00a0\u00a0\u00a0·\u00a0\u00a0\u00a0Control de Calidad")
     tb, tr = tabla("desc_bayas"), tabla("desc_racimos")
     con = set(tb["lote_id"]) if not tb.empty else set()
     if DESCARTE_CON_RACIMOS:
@@ -2176,11 +2176,11 @@ def vista_descarte(lotes_visibles, campania=""):
         ls = c2.multiselect(":material/location_on: Lote", op, key="desc_f_lote", format_func=lambda l: f"L{num_lote(l)} · {var_de.get(l, '')}",
                             placeholder="Todos los lotes")
         sel = [l for l in op if not ls or l in ls]
-        tipos = [("🫐  Descarte de bayas · método tradicional", "trad")]
+        tipos = [("🫐  Descarte Bayas" if not DESCARTE_CON_NUEVO else "🫐  Descarte de bayas · método tradicional", "trad")]
         if DESCARTE_CON_NUEVO:
             tipos.append(("🫐  Descarte de bayas · método nuevo", "nuevo"))
         if DESCARTE_CON_RACIMOS:
-            tipos.append(("🍇  Descarte de racimos", "racimos"))
+            tipos.append(("🍇  Descarte Racimos", "racimos"))
         if len(tipos) == 1:                # una sola tabla: sin pestañas
             tabla_general(sel, tipos[0][1])
             return
@@ -2466,6 +2466,105 @@ def tabla_general(lotes, tipo):
     components.html(_html_general(df, top, extra, tipo), height=min(1500, 200 + 38 * (len(df) + 1)), scrolling=True)
     st.download_button("⬇  Exportar a Excel", _excel_general(df, top, extra, tipo), key=f"xls_{tipo}",
                        file_name=f"descarte_{tipo}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    if tipo in ("trad", "racimos"):        # toda la base del año, muestra por muestra, ya revisada
+        que = "bayas" if tipo == "trad" else "racimos"
+        st.download_button(f"⬇  Descargar base completa de descarte de {que} (campaña, por fecha y por muestra)",
+                           _excel_base_bayas(lotes, tipo), key=f"xls_base_{tipo}",
+                           file_name=f"base_descarte_{que}_{pd.Timestamp.now(tz='America/Lima'):%d%m%Y}.xlsx",
+                           mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                           help=f"Una fila por muestra (jaba) y un resumen por fecha y lote. Si la suma de {que} clasificados "
+                                f"no cuadra con los {que} por jaba de la cartilla, se usa la suma clasificada y se marca.")
+
+
+def _excel_base_bayas(lotes, tipo="trad"):
+    """Base completa del descarte de bayas de la campaña (metodo tradicional), lista para trabajar en Excel.
+    Correccion: si buenas + desgrane + defectos no cuadra con las bayas por jaba de la cartilla, el total que se usa
+    es la suma clasificada (asi cada % suma 100) y la muestra queda marcada en 'Cuadra' = NO."""
+    import io
+    from openpyxl.styles import Alignment, Font, PatternFill
+    U = ({"tabla": "desc_bayas", "tot": "n-bayas-por-jaba", "bue": "n-bayas-buenas", "Que": "Bayas", "que": "bayas",
+          "buenas": "Bayas buenas", "color": "7B4FD6", "color2": "5B2FB8"} if tipo == "trad" else
+         {"tabla": "desc_racimos", "tot": "racimos-por-jaba", "bue": "n-racimos-buenos", "Que": "Racimos", "que": "racimos",
+          "buenas": "Racimos buenos", "color": "1F8A4C", "color2": "14623A"})
+    t = tabla(U["tabla"])
+    t = t[t["lote_id"].isin(set(lotes))] if not t.empty else t
+    if t.empty:
+        return b""
+    num = lambda c: pd.to_numeric(t[c], errors="coerce").fillna(0) if c in t else pd.Series(0.0, index=t.index)
+    defs = [c for c in cc.columnas_defecto(t) if num(c).sum() > 0]
+    nombres = {c: cc.nombre_defecto(c) for c in defs}
+    props = _CTX["props"].drop_duplicates("lote_id").set_index("lote_id")["variedad"]
+    cartilla = pd.to_numeric(t[U["tot"]], errors="coerce")
+    buenas = num(U["bue"])
+    desg = num("desgrane-de-bayas") if tipo == "trad" else pd.Series(0.0, index=t.index)
+    clas = buenas + desg + sum(num(c) for c in defs)
+    usado = clas.where(clas > 0, cartilla)
+    m = pd.DataFrame({
+        "Fecha": t["_fecha"].dt.date, "Hora": t.get("meta-hora", pd.Series("", index=t.index)).astype(str).str[:8],
+        "Variedad": t["lote_id"].map(props).map(lambda v: _CTX["VARIEDAD_NOMBRE"].get(v, v)),
+        "Lote": t["lote_id"].map(num_lote), "Cuartel": t.get("lote-cuartel", pd.Series("", index=t.index)).astype(str).str.split(".").str[-1],
+        "Evaluador": t.get("meta-evaluador", pd.Series("", index=t.index)).astype(str).str.replace(r"^C\.?C\.?C\.?\s*(INS\s+)?", "", regex=True),
+        f"{U['Que']} por jaba (cartilla)": cartilla, "Suma clasificada": clas, "Diferencia": cartilla - clas,
+        "Cuadra": (cartilla.round(0) == clas.round(0)).map({True: "SI", False: "NO"}), "Total usado": usado,
+        U["buenas"]: buenas, "Desgrane": desg})
+    for c in defs:
+        m[nombres[c]] = num(c)
+    m["% " + U["buenas"]] = buenas / usado
+    m["% Desgrane"] = desg / usado
+    m["% Total defectos"] = sum(num(c) for c in defs) / usado
+    m = m.sort_values(["Fecha", "Variedad", "Lote", "Hora"]).reset_index(drop=True)
+    # resumen por fecha y lote: % sobre el total de bayas (corregido) de esas muestras
+    g = m.groupby(["Fecha", "Variedad", "Lote"], dropna=False)
+    f = g.agg(**{"Muestras": ("Total usado", "size"), "Total " + U["que"]: ("Total usado", "sum"),
+                 "Muestras que no cuadran": ("Cuadra", lambda x: int((x == "NO").sum()))}).reset_index()
+    sumas = g[[U["buenas"], "Desgrane"] + [nombres[c] for c in defs]].sum().reset_index(drop=True)
+    tb = f["Total " + U["que"]]
+    f["% " + U["buenas"]] = sumas[U["buenas"]] / tb
+    if tipo == "trad":
+        f["% Desgrane"] = sumas["Desgrane"] / tb
+    for c in defs:
+        f["% " + nombres[c]] = sumas[nombres[c]] / tb
+    if tipo != "trad":                     # racimos: sin desgrane
+        m = m.drop(columns=["Desgrane", "% Desgrane"])
+    mal = m[m["Cuadra"] == "NO"].iloc[:, :11]
+    buf = io.BytesIO()
+    with pd.ExcelWriter(buf, engine="openpyxl") as w:
+        hojas = [("Por fecha y lote", f), ("Por muestra", m), ("No cuadran", mal)]
+        for nom, df in hojas:
+            df.to_excel(w, index=False, sheet_name=nom)
+            ws = w.sheets[nom]
+            ws.freeze_panes = "D2"
+            for i, col in enumerate(df.columns, 1):
+                cel = ws.cell(1, i)
+                cel.font = Font(bold=True, color="FFFFFF")
+                cel.fill = PatternFill("solid", fgColor=U["color"] if not str(col).startswith("%") else U["color2"])
+                cel.alignment = Alignment(wrap_text=True, horizontal="center", vertical="center")
+                ws.column_dimensions[cel.column_letter].width = max(9, min(22, len(str(col)) * 0.9 + 2))
+                if str(col).startswith("%"):
+                    for r in range(2, len(df) + 2):
+                        ws.cell(r, i).number_format = "0.0%"
+                elif col == "Fecha":
+                    for r in range(2, len(df) + 2):
+                        ws.cell(r, i).number_format = "DD/MM/YYYY"
+            ws.row_dimensions[1].height = 42
+            if nom == "Por muestra":
+                naranja = PatternFill("solid", fgColor="FCE4D6")
+                ci = list(df.columns).index("Cuadra") + 1
+                for r in range(2, len(df) + 2):
+                    if ws.cell(r, ci).value == "NO":
+                        for c_ in range(1, ci + 1):
+                            ws.cell(r, c_).fill = naranja
+        nota = w.book.create_sheet("Notas")
+        for i, txt in enumerate([
+                f"Base de descarte de {U['que']} de la campaña · El Pedregal · Control de Calidad",
+                f"Generado: {pd.Timestamp.now(tz='America/Lima'):%d/%m/%Y %H:%M} · {len(m)} muestras · {int((m['Cuadra'] == 'NO').sum())} no cuadran",
+                ("Cuadra = bayas buenas + desgrane + todos los defectos es igual a las bayas por jaba de la cartilla."
+                 if tipo == "trad" else "Cuadra = racimos buenos + todos los defectos es igual a los racimos por jaba de la cartilla."),
+                "Si no cuadra, el 'Total usado' es la suma clasificada (así cada % suma 100) y la fila queda en naranja.",
+                f"Los % de 'Por fecha y lote' son sobre el total de {U['que']} (usado) de todas las muestras de ese día y lote."], 1):
+            nota.cell(i, 1, txt)
+        nota.column_dimensions["A"].width = 120
+    return buf.getvalue()
 
 
 # ---------------------------------------------------------------- detalle por lote (3 listados en una vista)

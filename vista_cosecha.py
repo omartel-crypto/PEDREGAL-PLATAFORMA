@@ -1335,7 +1335,7 @@ def filtros_lote(lote_id):
 
 
 # ---------------------------------------------------------------- secciones
-def seccion(lote_id, nombre, racimos=True):
+def seccion(lote_id, nombre, racimos=True, nuevo=True):
     cod = _CTX["VAR_CU"].get(next(iter(_CTX["props"].loc[_CTX["props"]["lote_id"] == lote_id, "cuartel_id"]), ""), "")
     dias_, cus = filtro_actual(lote_id)
     quien = " · ".join(x for x in [
@@ -1347,10 +1347,12 @@ def seccion(lote_id, nombre, racimos=True):
     elif nombre == "Descarte":
         cs = st.tabs(["Descarte de bayas", "Descarte de racimos"] if racimos else ["Descarte de bayas"])
         with cs[0]:
-            m1, m2 = st.tabs(["Método nuevo · sobre bayas por jaba del lote", "Método tradicional · sobre bayas evaluadas"])
-            with m1:
-                vista_desc_bayas(lote_id)
-            with m2:
+            ms = (st.tabs(["Método nuevo · sobre bayas por jaba del lote", "Método tradicional · sobre bayas evaluadas"])
+                  if nuevo else [st.container()])
+            if nuevo:
+                with ms[0]:
+                    vista_desc_bayas(lote_id)
+            with ms[-1]:
                 html("<div class='nota' style='margin:0 0 8px'>% de cada defecto = bayas con el defecto ÷ bayas evaluadas "
                      "en la jaba (n° de bayas por jaba de la cartilla), igual que el descarte de racimos.</div>")
                 defectos(de_lote("desc_bayas", lote_id), "n-bayas-por-jaba", "bayas", False, "n-bayas-buenas",
@@ -2146,12 +2148,13 @@ def _ranking(df, col_total, col_buenos, color, unidad):
 
 
 DESCARTE_CON_RACIMOS = False      # por ahora la app de descarte muestra solo bayas; True = vuelve el descarte de racimos
+DESCARTE_CON_NUEVO = False        # por ahora se oculta el metodo nuevo de bayas; True = vuelve
 
 
 def vista_descarte(lotes_visibles, campania=""):
     """Pagina de descarte: 1) Vista general (3 tablas: bayas tradicional, bayas nuevo, racimos)
     2) Detalle por lote (los 3 listados en una sola vista, con fechas y cuarteles)."""
-    encabezado(f"Descarte de bayas{' y racimos' if DESCARTE_CON_RACIMOS else ''} · Campaña {campania}", "El Pedregal\u00a0\u00a0\u00a0·\u00a0\u00a0\u00a0Control de Calidad")
+    encabezado(("Descarte Bayas" if not DESCARTE_CON_RACIMOS else "Descarte de bayas y racimos") + f" · Campaña {campania}", "El Pedregal\u00a0\u00a0\u00a0·\u00a0\u00a0\u00a0Control de Calidad")
     tb, tr = tabla("desc_bayas"), tabla("desc_racimos")
     con = set(tb["lote_id"]) if not tb.empty else set()
     if DESCARTE_CON_RACIMOS:
@@ -2173,18 +2176,18 @@ def vista_descarte(lotes_visibles, campania=""):
         ls = c2.multiselect(":material/location_on: Lote", op, key="desc_f_lote", format_func=lambda l: f"L{num_lote(l)} · {var_de.get(l, '')}",
                             placeholder="Todos los lotes")
         sel = [l for l in op if not ls or l in ls]
+        tipos = [("🫐  Descarte de bayas · método tradicional", "trad")]
+        if DESCARTE_CON_NUEVO:
+            tipos.append(("🫐  Descarte de bayas · método nuevo", "nuevo"))
+        if DESCARTE_CON_RACIMOS:
+            tipos.append(("🍇  Descarte de racimos", "racimos"))
+        if len(tipos) == 1:                # una sola tabla: sin pestañas
+            tabla_general(sel, tipos[0][1])
+            return
         html("<div class='nav-ayuda'>👇 Toca una pestaña para cambiar de tabla</div>")
-        pest = ["🫐  Descarte de bayas · método tradicional", "🫐  Descarte de bayas · método nuevo"]
-        if DESCARTE_CON_RACIMOS:
-            pest.append("🍇  Descarte de racimos")
-        tt = st.tabs(pest)
-        with tt[0]:
-            tabla_general(sel, "trad")
-        with tt[1]:
-            tabla_general(sel, "nuevo")
-        if DESCARTE_CON_RACIMOS:
-            with tt[2]:
-                tabla_general(sel, "racimos")
+        for t_, (_, tp) in zip(st.tabs([n for n, _ in tipos]), tipos):
+            with t_:
+                tabla_general(sel, tp)
         return
     # filtros propios de esta hoja (no se mezclan con los de la vista general)
     c1, c2 = st.columns(2)
@@ -2314,7 +2317,7 @@ def _datos_general(lotes, tipo, top_fijo=None):
     for k in top:
         df[k] = [f["_def"].get(k, 0) for f in filas]
     df["Otros"] = [sum(v for kk, v in f["_def"].items() if kk not in top) for f in filas]
-    df = df.sort_values(["Fundo", "Variedad", "Lote"]).reset_index(drop=True)
+    df = df.sort_values(["Variedad", "Lote"]).reset_index(drop=True)          # agrupado por variedad (sin fundo)
     tot = {"Buenas": df["Buenas"].mean(), "Otros": df["Otros"].mean(), **{k: df[k].mean() for k in top}}
     return df, top, {"grupo": grupo_de, "total": tot}
 
@@ -2354,6 +2357,8 @@ def _ico(tipo, t=30):
 
 def _html_general(df, top, extra, tipo):
     _, _, _, t_buenas, color, titulo, sub = CONF_TG[tipo]
+    if tipo == "trad" and not DESCARTE_CON_NUEVO:
+        titulo = "DESCARTE BAYAS"
     gde = extra["grupo"]
     mx = {k: (df[k].max() or 1) for k in top + ["Otros"]}
     rgbg = {"Condición": "232,38,43", "Calidad": "245,168,0", "Plagas": "155,108,240"}
@@ -2372,23 +2377,19 @@ def _html_general(df, top, extra, tipo):
         else:
             gcols.append([g, 1])
     gh = lambda g: GRUPO_HEX.get(g, ("#ddd", "#222"))
-    h1 = ("<tr><th colspan='3' class='gr0'>Datos generales</th><th class='gr0'></th>"
+    h1 = ("<tr><th colspan='2' class='gr0'>Datos generales</th><th class='gr0'></th>"
           + "".join(f"<th colspan='{n}' style='background:{gh(g)[0]};color:{gh(g)[1]}'>Defectos de {g.lower()}</th>" for g, n in gcols)
           + "<th class='gr0'></th></tr>")
-    h2 = ("<tr><th>Fundo</th><th>Variedad</th><th>Lote</th>"
+    h2 = ("<tr><th>Variedad</th><th>Lote</th>"
           f"<th class='bu'>{t_buenas}</th>"
           + "".join(f"<th style='background:{gh(gde.get(k))[0]};color:{gh(gde.get(k))[1]}'>{escape(k)}</th>" for k in top)
           + "<th>Otros</th></tr>")
     cuerpo = []
-    fn = df["Fundo"].value_counts().to_dict()
-    vn = df.groupby(["Fundo", "Variedad"]).size().to_dict()
-    vf, vv = set(), set()
+    vn = df.groupby("Variedad").size().to_dict()
+    vv = set()
     for _, f in df.iterrows():
         tds = []
-        if f["Fundo"] not in vf:
-            vf.add(f["Fundo"])
-            tds.append(f"<td rowspan='{fn[f['Fundo']]}' class='fu'>{escape(f['Fundo'].upper())}</td>")
-        kv = (f["Fundo"], f["Variedad"])
+        kv = f["Variedad"]
         if kv not in vv:
             vv.add(kv)
             tds.append(f"<td rowspan='{vn[kv]}' class='va' style='background:{f['_color']};color:{_tinta(f['_color'])};"
@@ -2400,7 +2401,7 @@ def _html_general(df, top, extra, tipo):
         cuerpo.append("<tr>" + "".join(tds) + "</tr>")
     t = extra["total"]
     b = t["Buenas"]
-    tot = ("<tr class='tot'><td colspan='3'>Promedio de lotes</td>"
+    tot = ("<tr class='tot'><td colspan='2'>Promedio de lotes</td>"
            f"<td class='bu'>{'—' if b is None or pd.isna(b) else f'{b:.1f}%'}</td>"
            + "".join(f"<td>{t[k]:.1f}%</td>" for k in top) + f"<td>{t['Otros']:.1f}%</td></tr>")
     hoy = pd.Timestamp.now(tz="America/Lima").strftime("%d/%m/%Y %H:%M")
@@ -2429,9 +2430,9 @@ tr.tot td{{font-weight:900;border-top:2px solid #111;background:#f4f4f4}}
 def _excel_general(df, top, extra, tipo):
     import io
     t_buenas = CONF_TG[tipo][3]
-    out = df[["Fundo", "Variedad", "Lote", "Buenas"] + top + ["Otros"]].rename(columns={"Buenas": t_buenas})
+    out = df[["Variedad", "Lote", "Buenas"] + top + ["Otros"]].rename(columns={"Buenas": t_buenas})
     t = extra["total"]
-    out.loc[len(out)] = ["Promedio de lotes", "", "", t["Buenas"]] + [t[k] for k in top] + [t["Otros"]]
+    out.loc[len(out)] = ["Promedio de lotes", "", t["Buenas"]] + [t[k] for k in top] + [t["Otros"]]
     buf = io.BytesIO()
     hoja = {"trad": "Bayas tradicional", "nuevo": "Bayas nuevo", "racimos": "Racimos"}[tipo]
     with pd.ExcelWriter(buf, engine="openpyxl") as w:
@@ -2439,7 +2440,7 @@ def _excel_general(df, top, extra, tipo):
         ws = w.sheets[hoja]
         for i, c in enumerate(out.columns, 1):
             ws.column_dimensions[ws.cell(1, i).column_letter].width = max(10, min(22, len(str(c)) + 2))
-            if i >= 4:
+            if i >= 3:
                 for r in range(2, len(out) + 2):
                     v = ws.cell(r, i).value
                     if isinstance(v, (int, float)):
@@ -2509,8 +2510,9 @@ def detalle_descarte(lote_id):
     panes = [("p1", "trad", "Descarte Bayas · Tradicional", "sobre bayas evaluadas", _calc(b, "trad", lote_id), "#7b4fd6"),
              ("p2", "nuevo", "Descarte Bayas · Nuevo", "sobre bayas por jaba del lote", _calc(b, "nuevo", lote_id), "#5b2fb8"),
              ("p3", "racimos", "Descarte Racimos", "sobre racimos evaluados", _calc(r, "racimos", lote_id), "#1f8a4c")]
-    if not DESCARTE_CON_RACIMOS:
-        panes = panes[:2]                  # por ahora sin el panel de racimos
+    panes = [p for p in panes if (p[1] != "racimos" or DESCARTE_CON_RACIMOS) and (p[1] != "nuevo" or DESCARTE_CON_NUEVO)]
+    if not DESCARTE_CON_NUEVO:
+        panes[0] = ("p1", "trad", "Descarte Bayas") + panes[0][3:]
     filas = min(N_TOP + 1, max([len(p[4]["detalle"][p[4]["detalle"]["pct"] > 0]) if p[4] else 1 for p in panes] + [1]))
     rt = panes[0][4]
     orden_t = list(rt["detalle"][rt["detalle"]["pct"] > 0].sort_values("pct", ascending=False)["defecto"]) if rt else None
@@ -2551,4 +2553,4 @@ def detalle_descarte(lote_id):
 <script>{_JS_EXPORT}</script></body></html>"""
     components.html(h, height=min(2600, 330 + 44 * filas), scrolling=True)
     with st.expander("📊  Análisis completo del lote (por día, cuadre de muestras)"):
-        seccion(lote_id, "Descarte", racimos=DESCARTE_CON_RACIMOS)
+        seccion(lote_id, "Descarte", racimos=DESCARTE_CON_RACIMOS, nuevo=DESCARTE_CON_NUEVO)

@@ -387,7 +387,7 @@ body{{margin:0;background:transparent;font-family:'Segoe UI',Arial,sans-serif}}
 #lienzo{{display:inline-block;min-width:100%}}
 {CSS_BANDA}
 {CSS_KPI}
-.cols{{display:grid;grid-template-columns:minmax(max-content,1fr) minmax(max-content,1fr);gap:18px;align-items:start}}.tb table{{width:100%}}
+.cols{{display:grid;grid-template-columns:max-content max-content;justify-content:center;gap:22px;align-items:start}}.tb table{{width:100%}}
 td.ej{{font-weight:700}}
 .der{{display:flex;flex-direction:column;gap:18px}}
 .tb{{background:#fff;border:1px solid #e3e7ee;border-radius:14px;overflow:hidden;box-shadow:0 2px 6px rgba(20,30,50,.06)}}
@@ -407,7 +407,7 @@ tr.tg td:first-child{{text-align:left}}tr.tg td.tt{{background:#e53935;font-size
 <div class='bar'><button class='p' onclick='pant()'>⛶ Pantalla completa</button><button onclick='img()'>⬇ Imagen HD</button>
 <button onclick='copiar()'>📋 Copiar imagen</button><span id='msg' class='msg'></span></div>
 <div id='hoja'><div id='lienzo'>
-{_banda("Avance por lote, variedad y test block", "Cajas equivalentes vs proyección 23-Oct · en verde: llegó o pasó su proyección", "Hasta", f"{x['fin']:%d/%m/%Y}")}
+{_banda("STATUS RESUMEN COMPARATIVO - 2026 - 2027", "", "Hasta", f"{x['fin']:%d/%m/%Y}")}
 <div class='cols'>{t1}<div class='der'>{t2}{t3}</div></div>
 <div class='pie'><span>Test block: FN = Sugra 49 · RR = Sugra 53 · S2 = Sugra 62 · S6 = Sugra 60 · SE = Sugra 63</span>
 <span>El Pedregal · Control de Calidad</span></div>
@@ -422,13 +422,13 @@ async function captura(){{const e=document.getElementById('hoja'),l=document.get
 // la foto se saca con la hoja suelta, arriba a la izquierda y con ancho fijo: no importa el tamaño de la pantalla ni el scroll
 const st=e.getAttribute('style')||'',sl=l.getAttribute('style')||'';window.scrollTo(0,0);l.style.transform='none';l.style.marginTop='0';
 e.classList.add('exp');e.style.cssText=st+';overflow:visible;position:absolute;left:0;top:0;z-index:9999;width:4000px';
-l.style.minWidth='0';const W=Math.max(l.scrollWidth,1800)+60;l.style.minWidth='';e.style.width=W+'px';await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+l.style.minWidth='0';const W=Math.max(l.scrollWidth,1200)+60;l.style.minWidth='';e.style.width=W+'px';await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
 const s=Math.max(1.6,Math.min(3,4096/e.offsetWidth));
 try{{return await html2canvas(e,{{scale:s,backgroundColor:'#f5f7fa',logging:false,windowWidth:e.offsetWidth+40,
  windowHeight:e.offsetHeight+40,scrollX:0,scrollY:0,x:0,y:0,width:e.offsetWidth,height:e.offsetHeight}})}}
 finally{{e.setAttribute('style',st);l.setAttribute('style',sl);e.classList.remove('exp')}}}}
 function aviso(t){{const m=document.getElementById('msg');m.textContent=t;clearTimeout(window._t);window._t=setTimeout(()=>m.textContent='',6000)}}
-function bajar(c){{const a=document.createElement('a');a.download='avance_lote_variedad_{x['fin']:%d%m}.png';a.href=c.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove()}}
+function bajar(c){{const a=document.createElement('a');a.download='status_resumen_comparativo_{x['fin']:%d%m}.png';a.href=c.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove()}}
 async function img(){{if(!window.html2canvas)return;bajar(await captura())}}
 async function copiar(){{if(!window.html2canvas)return;aviso('Preparando…');const pr=captura();
 try{{await navigator.clipboard.write([new ClipboardItem({{'image/png':pr.then(c=>new Promise(r=>c.toBlob(r,'image/png')))}})]);aviso('✅ Copiada: pégala con Ctrl+V')}}

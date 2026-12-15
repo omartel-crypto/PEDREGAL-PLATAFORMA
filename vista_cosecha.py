@@ -1086,7 +1086,7 @@ def vista_packing():
     r = ap.datos(d, g, estado)
     components.html(ap.html(r, nom or ""), height=470 + 46 * (len(r["filas"]) + 1), scrolling=True)
     # ---- segundo reporte: por lote, por variedad y test block (para copiar y pegar en una sola imagen)
-    html("<div class='pd-band' style='margin:26px 0 8px'>Avance por lote, variedad y test block</div>")
+    html("<div class='pd-band' style='margin:26px 0 8px'>Status resumen comparativo 2026 - 2027</div>")
     try:
         x = ap.resumen(d, r, proyeccion._archivo())
         components.html(ap.html_resumen(x), height=330 + 50 * (len(x["lotes"]) + 1), scrolling=True)
@@ -2185,8 +2185,8 @@ DESCARTE_CON_NUEVO = False        # por ahora se oculta el metodo nuevo de bayas
 
 
 def _boton_recarga_descarte(forzar, estado):
-    """Vuelve a traer de Pedregal la BD completa de descarte (correcciones y borrados de semanas anteriores)."""
-    import time
+    """Vuelve a traer de Pedregal la BD completa de descarte (correcciones y borrados de semanas anteriores).
+    No frena la pagina: solo un cuadrito revisa cada 5 s si ya termino (y solo si TU pulsaste el boton)."""
     corriendo = bool(estado and estado.get("corriendo"))
     _, c2 = st.columns([3, 1.3])
     if c2.button("🔄  Traer BD completa", use_container_width=True, disabled=corriendo, key="desc_recarga",
@@ -2194,17 +2194,22 @@ def _boton_recarga_descarte(forzar, estado):
                       "Úsalo cuando corrijan o borren muestras de semanas anteriores. Tarda 1 a 2 minutos."):
         forzar()
         st.session_state["desc_esperando"] = True
-        st.rerun()
-    if corriendo:
-        st.info("🔄 Trayendo la BD completa de descarte… (1 a 2 minutos). No cierres la página: se actualiza sola al terminar.")
-        time.sleep(5)
-        st.rerun()
-    elif st.session_state.pop("desc_esperando", False) and estado:
-        if estado.get("ok"):
-            st.cache_data.clear()
-            st.success(f"✅ BD completa de descarte actualizada ({estado.get('hora', '')}).")
-        else:
-            st.error(f"⚠️ No se pudo traer la BD completa: {estado.get('msg', '')}")
+    if st.session_state.get("desc_esperando") and estado:
+        _estado_recarga(estado)
+
+
+@st.fragment(run_every=5)
+def _estado_recarga(estado):
+    if estado.get("corriendo"):
+        st.info("🔄 Trayendo la BD completa de descarte… (1 a 2 minutos). Puedes seguir viendo la página; se actualiza sola al terminar.")
+        return
+    st.session_state.pop("desc_esperando", None)
+    if estado.get("ok"):
+        st.cache_data.clear()
+        st.session_state["desc_msg"] = f"✅ BD completa de descarte actualizada ({estado.get('hora', '')})."
+    else:
+        st.session_state["desc_msg"] = f"⚠️ No se pudo traer la BD completa: {estado.get('msg', '')}"
+    st.rerun(scope="app")
 
 
 def vista_descarte(lotes_visibles, campania="", forzar=None, estado=None):
@@ -2213,6 +2218,9 @@ def vista_descarte(lotes_visibles, campania="", forzar=None, estado=None):
     encabezado(("Descarte Bayas" if not DESCARTE_CON_RACIMOS else "Descarte Bayas y Racimos") + f" · Campaña {campania}", "El Pedregal\u00a0\u00a0\u00a0·\u00a0\u00a0\u00a0Control de Calidad")
     if forzar is not None:
         _boton_recarga_descarte(forzar, estado)
+    if st.session_state.get("desc_msg"):
+        m_ = st.session_state.pop("desc_msg")
+        (st.success if m_.startswith("✅") else st.error)(m_)
     tb, tr = tabla("desc_bayas"), tabla("desc_racimos")
     con = set(tb["lote_id"]) if not tb.empty else set()
     if DESCARTE_CON_RACIMOS:

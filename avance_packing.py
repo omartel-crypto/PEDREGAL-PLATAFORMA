@@ -337,7 +337,7 @@ def html_resumen(x):
 
     cab = "<th class='lt'>{}</th><th class='vr'>{}</th><th>Cajas eq.</th><th>Proyección</th><th>Avance</th><th class='lt'>Estado</th>"
     # lotes
-    fl = "".join(f"<tr><td class='lt'>Lote {f['fila']}</td><td class='vr'>{chip(f['var'], f['cod'])}</td><td class='n'>{_n(f['total'])}</td>"
+    fl = "".join(f"<tr><td class='lt'>Lote {f['fila']}</td><td class='vr'>{chip(f['var'], f['cod'])}</td><td class='n ej'>{_n(f['total'])}</td>"
                  f"<td class='n'>{_n(f['proy'])}</td>{_av_td(f['total'], f['proy'])}"
                  f"{_est_td({'FIN': 'Terminado', 'PROCESO': 'En proceso'}.get(f['est'], ''))}</tr>" for f in x["lotes"])
     te, tp = sum(f["total"] for f in x["lotes"]), sum(f["proy"] or 0 for f in x["lotes"])
@@ -348,13 +348,13 @@ def html_resumen(x):
     tbp = sum(t["proy"] or 0 for t in x["tb"])
     tbest = "Por iniciar" if not tbe else ("Terminado" if all(t["estado"] == "Terminado" for t in x["tb"]) else "En proceso")
     vs = x["variedades"] + [{"var": "Test Block", "cod": "TB", "ejec": tbe, "proy": tbp, "estado": tbest}]
-    fv = "".join(f"<tr><td class='lt'>{escape(v['var'])}</td><td class='vr'>{chip(v['var'], v['cod'])}</td><td class='n'>{_n(v['ejec'])}</td>"
+    fv = "".join(f"<tr><td class='lt'>{escape(v['var'])}</td><td class='vr'>{chip(v['var'], v['cod'])}</td><td class='n ej'>{_n(v['ejec'])}</td>"
                  f"<td class='n'>{_n(v['proy'])}</td>{_av_td(v['ejec'], v['proy'])}{_est_td(v['estado'])}</tr>" for v in vs)
     ve, vp = sum(v["ejec"] for v in vs), sum(v["proy"] or 0 for v in vs)
     tv = f"<tr class='tg'><td colspan='2'>Total general</td><td class='n tt'>{_n(ve)}</td><td class='n'>{_n(vp)}</td>{_av_td(ve, vp)}<td></td></tr>"
     t2 = tabla("Por variedad · proyección de toda la campaña", cab.format("Variedad", "Cód."), fv, tv)
     # test block
-    ft = "".join(f"<tr><td class='lt'>{escape(t['nom'])}</td><td class='n'>{_n(t['ejec'])}</td><td class='n'>{_n(t['proy'])}</td>"
+    ft = "".join(f"<tr><td class='lt'>{escape(t['nom'])}</td><td class='n ej'>{_n(t['ejec'])}</td><td class='n'>{_n(t['proy'])}</td>"
                  f"{_av_td(t['ejec'], t['proy'])}{_est_td(t['estado'])}</tr>" for t in x["tb"])
     tt = f"<tr class='tg'><td>Total test block</td><td class='n tt'>{_n(tbe)}</td><td class='n'>{_n(tbp)}</td>{_av_td(tbe, tbp)}<td></td></tr>"
     nfin = sum(1 for f in x["lotes"] if f["est"] == "FIN")
@@ -381,13 +381,14 @@ body{{margin:0;background:transparent;font-family:'Segoe UI',Arial,sans-serif}}
 #lienzo{{display:inline-block;min-width:100%}}
 {CSS_BANDA}
 {CSS_KPI}
-.cols{{display:flex;gap:18px;align-items:flex-start}}.cols>.tb,.der{{flex:0 0 auto}}.tb table{{width:auto;min-width:100%}}
+.cols{{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}}.tb table{{width:100%}}
+td.ej{{font-weight:700}}
 .der{{display:flex;flex-direction:column;gap:18px}}
 .tb{{background:#fff;border:1px solid #e3e7ee;border-radius:14px;overflow:hidden;box-shadow:0 2px 6px rgba(20,30,50,.06)}}
 .th{{background:#a3112a;color:#fff;font-weight:800;font-size:15px;letter-spacing:.04em;text-transform:uppercase;padding:10px 14px}}
 table{{border-collapse:collapse;font-size:16.5px;width:100%;color:#14171f}}
 th,td{{padding:7px 12px;white-space:nowrap;border-bottom:1px solid #edf0f4;text-align:center}}
-th{{background:#f6eef0;font-weight:700;text-align:center}}th.lt,td.lt{{text-align:left}}td.lt{{font-weight:600}}td.n{{font-weight:400}}
+th{{background:#f6eef0;font-weight:700;text-align:center}}th.lt,td.lt{{text-align:left}}td.lt{{font-weight:600}}td.n{{font-weight:400}}td.n.ej{{font-weight:700}}
 th.vr,td.vr{{text-align:center}}
 .chip{{display:inline-block;min-width:30px;font-size:12.5px;font-weight:700;color:#5b6474}}
 td.n{{font-variant-numeric:tabular-nums}}
@@ -401,7 +402,6 @@ tr.tg td:first-child{{text-align:left}}tr.tg td.tt{{background:#e53935;font-size
 <button onclick='copiar()'>📋 Copiar imagen</button><span id='msg' class='msg'></span></div>
 <div id='hoja'><div id='lienzo'>
 {_banda("Avance por lote, variedad y test block", "Cajas equivalentes vs proyección 23-Oct · en verde: llegó o pasó su proyección", "Hasta", f"{x['fin']:%d/%m/%Y}")}
-{kpis}
 <div class='cols'>{t1}<div class='der'>{t2}{t3}</div></div>
 <div class='pie'><span>Test block: FN = Sugra 49 · RR = Sugra 53 · S2 = Sugra 62 · S6 = Sugra 60 · SE = Sugra 63</span>
 <span>El Pedregal · Control de Calidad</span></div>

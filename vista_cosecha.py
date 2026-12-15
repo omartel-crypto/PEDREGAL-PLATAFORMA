@@ -535,7 +535,7 @@ def tabla(clave):
     return d
 
 
-RACIMOS_OCULTAR = (49, 50, 78)       # lotes que por ahora no se muestran en Descarte Racimos (pantalla y Excel)
+RACIMOS_OCULTAR = ()                # lotes ocultos en Descarte Racimos (ej. (49, 50, 78)); vacio = se ven todos
 
 
 _TOT_CUADRE = {"desc_bayas": ("n-bayas-por-jaba", "n-bayas-buenas", "desgrane-de-bayas"),

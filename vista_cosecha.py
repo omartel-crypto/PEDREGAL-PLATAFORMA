@@ -2563,7 +2563,7 @@ def _excel_base_bayas(lotes, tipo="trad"):
         m = m.drop(columns=["Desgrane", "% Desgrane"])
     buf = io.BytesIO()
     with pd.ExcelWriter(buf, engine="openpyxl") as w:
-        hojas = [("Por fecha y lote", f), ("Por muestra", m)]
+        hojas = [("Por muestra", m)]       # solo la hoja de muestras
         for nom, df in hojas:
             df.to_excel(w, index=False, sheet_name=nom)
             ws = w.sheets[nom]
@@ -2581,16 +2581,6 @@ def _excel_base_bayas(lotes, tipo="trad"):
                     for r in range(2, len(df) + 2):
                         ws.cell(r, i).number_format = "DD/MM/YYYY"
             ws.row_dimensions[1].height = 42
-        nota = w.book.create_sheet("Notas")
-        for i, txt in enumerate([
-                f"Base de descarte de {U['que']} de la campaña · El Pedregal · Control de Calidad",
-                f"Generado: {pd.Timestamp.now(tz='America/Lima'):%d/%m/%Y %H:%M} · {len(m)} muestras que cuadran · {omitidas} omitidas por no cuadrar",
-                ("Solo se toman las muestras donde bayas buenas + desgrane + todos los defectos = bayas por jaba de la cartilla."
-                 if tipo == "trad" else "Solo se toman las muestras donde racimos buenos + todos los defectos = racimos por jaba de la cartilla."),
-                "Las muestras que no cuadran se omiten (no entran en ninguna hoja ni en los %).",
-                f"Los % de 'Por fecha y lote' son sobre el total de {U['que']} de todas las muestras de ese día y lote."], 1):
-            nota.cell(i, 1, txt)
-        nota.column_dimensions["A"].width = 120
     return buf.getvalue()
 
 

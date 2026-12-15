@@ -45,15 +45,23 @@ def subir(origen):
     """Sube el Excel de estados al release 'datos'. Devuelve (ok, mensaje)."""
     if not os.environ.get("GITHUB_TOKEN"):
         return False, "falta el secret GITHUB_TOKEN"
-    try:
-        rel = _api(f"https://api.github.com/repos/{REPO}/releases/tags/datos")
-        for a in rel.get("assets", []):
-            if a.get("name") == NOMBRE:
-                _api(f"https://api.github.com/repos/{REPO}/releases/assets/{a['id']}", "DELETE")
-        with open(origen, "rb") as f:
-            datos = f.read()
-        _api(f"https://uploads.github.com/repos/{REPO}/releases/{rel['id']}/assets?name={NOMBRE}", "POST", datos,
-             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-        return True, "guardado en GitHub"
-    except Exception as e:
-        return False, str(e)[:160]
+    import time
+    with open(origen, "rb") as f:
+        datos = f.read()
+    err = ""
+    for intento in range(3):              # a veces GitHub tarda en soltar el archivo anterior: se reintenta
+        try:
+            rel = _api(f"https://api.github.com/repos/{REPO}/releases/tags/datos")
+            for a in rel.get("assets", []):
+                if a.get("name") == NOMBRE:
+                    _api(f"https://api.github.com/repos/{REPO}/releases/assets/{a['id']}", "DELETE")
+            time.sleep(1 + intento)
+            _api(f"https://uploads.github.com/repos/{REPO}/releases/{rel['id']}/assets?name={NOMBRE}", "POST", datos,
+                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+            rel = _api(f"https://api.github.com/repos/{REPO}/releases/tags/datos")   # se comprueba que quedo
+            if any(a.get("name") == NOMBRE and a.get("size", 0) > 200 for a in rel.get("assets", [])):
+                return True, "guardado en GitHub"
+            err = "GitHub no confirmó el archivo"
+        except Exception as e:
+            err = str(e)[:160]
+    return False, err

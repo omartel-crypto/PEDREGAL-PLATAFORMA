@@ -2378,6 +2378,11 @@ def _datos_general(lotes, tipo, top_fijo=None):
         top = list(top_fijo)
     else:
         top = [k for k in prom.index if prom[k] > 0][:N_TOP]
+        if tipo == "trad":                 # chanchito blanco siempre a la vista en bayas, aunque sea 0
+            ch = cc.nombre_defecto("dg-chanchito-blanco")
+            if ch not in top:
+                top.append(ch)
+            grupo_de.setdefault(ch, "Plagas")
         orden_g = {"Condición": 0, "Calidad": 1, "Plagas": 2}
         top = sorted(top, key=lambda k: (orden_g.get(grupo_de.get(k), 9), -prom[k]))
     for k in top:

@@ -21,7 +21,7 @@ import re
 import sys
 import traceback
 
-RECARGA_DESDE = "2026-10-01"   # cada actualizacion normal vuelve a traer todo desde esta fecha
+RECARGA_DESDE = ""   # vacio = la tarea de cada hora trae solo los ultimos dias (como antes); ej. "2026-10-01" para traer desde esa fecha
 
 DSN = "pedregal"
 DB = os.environ.get("PEDREGAL_DB") or os.path.join("datos", "pedregal.duckdb")   # en linea se trabaja sobre una copia

@@ -381,7 +381,7 @@ body{{margin:0;background:transparent;font-family:'Segoe UI',Arial,sans-serif}}
 #lienzo{{display:inline-block;min-width:100%}}
 {CSS_BANDA}
 {CSS_KPI}
-.cols{{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}}.tb table{{width:100%}}
+.cols{{display:grid;grid-template-columns:minmax(max-content,1fr) minmax(max-content,1fr);gap:18px;align-items:start}}.tb table{{width:100%}}
 td.ej{{font-weight:700}}
 .der{{display:flex;flex-direction:column;gap:18px}}
 .tb{{background:#fff;border:1px solid #e3e7ee;border-radius:14px;overflow:hidden;box-shadow:0 2px 6px rgba(20,30,50,.06)}}

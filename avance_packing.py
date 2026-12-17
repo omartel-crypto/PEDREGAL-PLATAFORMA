@@ -249,6 +249,8 @@ catch(x){{bajar(await pr);aviso('Tu navegador no deja copiar aquí: se descargó
 
 
 # ================================================================ segundo reporte: lote · variedad · test block
+# el programa de cosecha trae cruzada la proyeccion de estos dos ensayos (confirmado por Oscar 17/12)
+PROY_CORRIGE = {"SUGRA 62": "SUGRA 63", "SUGRA 63": "SUGRA 62"}
 SUGRA = {"FN": "SUGRA 49", "RR": "SUGRA 53", "S2": "SUGRA 62", "S6": "SUGRA 60", "SE": "SUGRA 63"}
 NOM_PROG = {"Sable Seeblees": "Sable Seedless"}
 COD_VAR = {v: k for k, v in VAR_NOM.items() if k != "SS"}
@@ -309,6 +311,7 @@ def resumen(d, r, archivo_prog=None):
         p = prog[prog["_var"] == "Test Block"]
         for sig, g in p.groupby(p["Siglas"].astype(str).str.strip()):
             nom = re.sub(r"\s+", " ", sig.upper().replace("-", " ")).strip()
+            nom = PROY_CORRIGE.get(nom, nom)      # en el programa vienen cruzados
             x = tb.setdefault(nom, {"nom": nom, "ejec": 0.0, "proy": None, "estado": "Por iniciar"})
             x["proy"] = float(g["_cxc"].sum())
     con = sorted([t for t in tb.values() if t["ejec"]], key=lambda t: t["nom"])

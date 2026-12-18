@@ -109,7 +109,7 @@ def datos(d, prog=None, estado=None):
         a = antes[antes["_fila"] == fila]
         r = {"fila": fila, "var": var, "cod": "ENS" if fila == "Ensayos" else cod, "est": est, "sem": {s: a.loc[a["_sem"] == s, "cajas_eq"].sum() for s in semanas},
              "dia": {x: g.loc[g["fecha"] == x, "cajas_eq"].sum() for x in ult}, "total": g["cajas_eq"].sum(),
-             "proy": None}
+             "proy": None, "ini": g["fecha"].min()}
         if prog is not None and fila != "Ensayos" and pd.notna(g["_num"].iloc[0]):
             p = prog.loc[prog["_num"] == g["_num"].iloc[0], "total"]
             r["proy"] = float(p.sum()) if len(p) else None
@@ -251,7 +251,12 @@ catch(x){{bajar(await pr);aviso('Tu navegador no deja copiar aquí: se descargó
 # ================================================================ segundo reporte: lote · variedad · test block
 # el programa de cosecha trae cruzada la proyeccion de estos dos ensayos (confirmado por Oscar 17/12)
 PROY_CORRIGE = {"SUGRA 62": "SUGRA 63", "SUGRA 63": "SUGRA 62"}
-SUGRA = {"FN": "SUGRA 49", "RR": "SUGRA 53", "S2": "SUGRA 62", "S6": "SUGRA 60", "SE": "SUGRA 63"}
+SUGRA = {"FN": "SUGRA 49", "RR": "SUGRA 53", "S2": "SUGRA 62", "S6": "SUGRA 60", "SE": "SUGRA 63",
+         "FC": "ARD 35", "FV": "SUGRA 57"}
+# proyeccion del test block = "CAJAS REALES CAMPO" del cuadro CAJAS TEST BLOCK 2026-2027 (Oscar, 18/12)
+TB_PROY = {"SUGRA 49": 300, "SUGRA 48": 150, "SUGRA 62": 80, "SUGRA 63": 15, "SUGRA 56": 400, "SUGRA 54": 1900,
+           "SUGRA 53": 500, "SUGRA 57": 1500, "BEBOP": 800, "SUGRA 60": 200, "ARD 45": 700, "ARD 46": 1200,
+           "SUGRA 61": 30, "GG-708": 15, "MF2225": 1, "ARD 35": 1200}
 NOM_PROG = {"Sable Seeblees": "Sable Seedless"}
 COD_VAR = {v: k for k, v in VAR_NOM.items() if k != "SS"}
 
@@ -307,18 +312,17 @@ def resumen(d, r, archivo_prog=None):
     for s_, g in e.groupby("_s"):
         tb[s_] = {"nom": s_, "ejec": float(g["cajas_eq"].sum()), "proy": None,
                   "estado": "Terminado" if (fin - g["fecha"].max()).days > 3 else "En proceso"}
-    if prog is not None:
-        p = prog[prog["_var"] == "Test Block"]
-        for sig, g in p.groupby(p["Siglas"].astype(str).str.strip()):
-            nom = re.sub(r"\s+", " ", sig.upper().replace("-", " ")).strip()
-            nom = PROY_CORRIGE.get(nom, nom)      # en el programa vienen cruzados
-            x = tb.setdefault(nom, {"nom": nom, "ejec": 0.0, "proy": None, "estado": "Por iniciar"})
-            x["proy"] = float(g["_cxc"].sum())
+    for nom, pr in TB_PROY.items():          # proyeccion = cajas reales campo del cuadro de test block
+        x = tb.setdefault(nom, {"nom": nom, "ejec": 0.0, "proy": None, "estado": "Por iniciar"})
+        x["proy"] = float(pr)
     con = sorted([t for t in tb.values() if t["ejec"]], key=lambda t: t["nom"])
     sin = [t for t in tb.values() if not t["ejec"]]
     if sin:                                   # los ensayos que aun no se cosechan van juntos en una fila
         con.append({"nom": f"Por iniciar ({len(sin)} ensayos)", "ejec": 0.0, "proy": sum(t["proy"] or 0 for t in sin),
                     "estado": "Por iniciar"})
+    # lotes juntos por variedad (mismo orden que la tabla de variedades) y dentro por inicio de cosecha
+    ov = {v["var"]: i for i, v in enumerate(variedades)}
+    lotes = sorted(lotes, key=lambda f: (ov.get(f["var"], 99), f.get("ini") or pd.Timestamp.max, f["fila"]))
     return {"lotes": lotes, "variedades": variedades, "tb": con, "fin": fin,
             "total": float(d["cajas_eq"].sum())}
 

@@ -350,9 +350,10 @@ def html_resumen(x):
 
     cab = "<th class='lt'>{}</th><th class='vr'>{}</th><th>Cajas eq.</th><th>Proyección</th><th>Avance</th><th class='lt'>Estado</th>"
     # lotes
-    fl = "".join(f"<tr><td class='lt'>Lote {f['fila']}</td><td class='vr'>{chip(f['var'], f['cod'])}</td><td class='n ej'>{_n(f['total'])}</td>"
+    sep = [i > 0 and f["var"] != x["lotes"][i - 1]["var"] for i, f in enumerate(x["lotes"])]   # linea entre variedades
+    fl = "".join(f"<tr{' class=sep' if sp else ''}><td class='lt'>Lote {f['fila']}</td><td class='vr'>{chip(f['var'], f['cod'])}</td><td class='n ej'>{_n(f['total'])}</td>"
                  f"<td class='n'>{_n(f['proy'])}</td>{_av_td(f['total'], f['proy'])}"
-                 f"{_est_td({'FIN': 'Terminado', 'PROCESO': 'En proceso'}.get(f['est'], ''))}</tr>" for f in x["lotes"])
+                 f"{_est_td({'FIN': 'Terminado', 'PROCESO': 'En proceso'}.get(f['est'], ''))}</tr>" for f, sp in zip(x["lotes"], sep))
     te, tp = sum(f["total"] for f in x["lotes"]), sum(f["proy"] or 0 for f in x["lotes"])
     tl = f"<tr class='tg'><td colspan='2'>Total lotes</td><td class='n tt'>{_n(te)}</td><td class='n'>{_n(tp)}</td>{_av_td(te, tp)}<td></td></tr>"
     t1 = tabla("Por lote", cab.format("Lote", "Var."), fl, tl)
@@ -395,7 +396,7 @@ body{{margin:0;background:transparent;font-family:'Segoe UI',Arial,sans-serif}}
 {CSS_BANDA}
 {CSS_KPI}
 .cols{{display:grid;grid-template-columns:max-content max-content;justify-content:center;gap:22px;align-items:start}}.tb table{{width:100%}}
-td.ej{{font-weight:700}}
+td.ej{{font-weight:700}}tr.sep td{{border-top:2px solid #c9a7ae}}
 .der{{display:flex;flex-direction:column;gap:18px}}
 .tb{{background:#fff;border:1px solid #e3e7ee;border-radius:14px;overflow:hidden;box-shadow:0 2px 6px rgba(20,30,50,.06)}}
 .th{{background:#a3112a;color:#fff;font-weight:800;font-size:15px;letter-spacing:.04em;text-transform:uppercase;padding:10px 14px}}

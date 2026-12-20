@@ -83,7 +83,7 @@ def datos(d, prog=None, estado=None):
     d = d[d["cajas_eq"].fillna(0) != 0]
     txt = d["lote"].astype(str).str.upper().str.strip()
     num = txt.str.extract(r"(\d+)")[0]
-    ensayo = txt.str.contains(r"\d+\s*-\s*\w", regex=True)
+    ensayo = txt.str.contains(r"\d+\s*-\s*\w", regex=True)       # lote 282-XX = ensayo del test block
     d["_fila"] = num.fillna("?").str.zfill(3).where(~ensayo, "Ensayos")
     d["_num"] = pd.to_numeric(num, errors="coerce").where(~ensayo)
     fin = d["fecha"].max()
@@ -252,7 +252,8 @@ catch(x){{bajar(await pr);aviso('Tu navegador no deja copiar aquí: se descargó
 # el programa de cosecha trae cruzada la proyeccion de estos dos ensayos (confirmado por Oscar 17/12)
 PROY_CORRIGE = {"SUGRA 62": "SUGRA 63", "SUGRA 63": "SUGRA 62"}
 SUGRA = {"FN": "SUGRA 49", "RR": "SUGRA 53", "S2": "SUGRA 62", "S6": "SUGRA 60", "SE": "SUGRA 63",
-         "FC": "ARD 35", "FV": "SUGRA 57"}
+         "FC": "ARD 35", "FV": "SUGRA 57", "BB": "BEBOP",
+         "AP": "SUGRA 54"}   # 282-AP es la SUGRA 54 (ensayo), aunque el diario la trae con variedad AP
 # proyeccion del test block = "CAJAS REALES CAMPO" del cuadro CAJAS TEST BLOCK 2026-2027 (Oscar, 18/12)
 TB_PROY = {"SUGRA 49": 300, "SUGRA 48": 150, "SUGRA 62": 80, "SUGRA 63": 15, "SUGRA 56": 400, "SUGRA 54": 1900,
            "SUGRA 53": 500, "SUGRA 57": 1500, "BEBOP": 800, "SUGRA 60": 200, "ARD 45": 700, "ARD 46": 1200,

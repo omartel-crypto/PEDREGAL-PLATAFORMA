@@ -532,3 +532,100 @@ async function copiar(){{if(!window.html2canvas)return;aviso('Preparando…');co
 try{{await navigator.clipboard.write([new ClipboardItem({{'image/png':pr.then(c=>new Promise(r=>c.toBlob(r,'image/png')))}})]);aviso('✅ Copiada: pégala con Ctrl+V')}}
 catch(x){{bajar(await pr);aviso('Tu navegador no deja copiar aquí: se descargó la imagen')}}}}
 </script></body></html>"""
+
+
+# ---------------------------------------------------------------- cuarto reporte: presentacion por dia (bolsa, clamshell...)
+PRES_ORDEN = ["BOLSA", "CLAMSHELL", "BOLSA PAPEL", "PUNNET"]
+PRES_NOM = {"BOLSA": "Bolsa", "CLAMSHELL": "Clamshell", "BOLSA PAPEL": "Bolsa papel", "PUNNET": "Punnet"}
+PRES_COL = {"BOLSA": "#a3112a", "CLAMSHELL": "#3a4150", "BOLSA PAPEL": "#e39aa5", "PUNNET": "#a9b0bc"}
+
+
+def datos_presentacion(d, n_dias=7):
+    """Cajas eq. por presentacion (TERMINACION) en los ultimos n dias con packing."""
+    d = d.copy()
+    d["fecha"] = pd.to_datetime(d["fecha"]).dt.normalize()
+    p = d.get("presentacion", pd.Series("", index=d.index)).astype(str).str.upper().str.strip()
+    d["_p"] = p.replace({"PAPEL": "BOLSA PAPEL"})
+    d.loc[~d["_p"].isin(PRES_ORDEN), "_p"] = "OTROS"
+    dias = sorted(d.loc[d["cajas_eq"] > 0, "fecha"].unique())[-n_dias:]
+    x = d[d["fecha"].isin(dias)].pivot_table(index="fecha", columns="_p", values="cajas_eq", aggfunc="sum", fill_value=0)
+    tipos = [t for t in PRES_ORDEN + ["OTROS"] if t in x.columns and x[t].sum() > 0]
+    return {"dias": [pd.Timestamp(t) for t in x.index], "tipos": {t: [round(float(v)) for v in x[t]] for t in tipos},
+            "fin": pd.Timestamp(x.index.max())}
+
+
+def html_presentacion(x):
+    import json
+    T, dias = x["tipos"], x["dias"]
+    orden = list(T)
+    nom = {**PRES_NOM, "OTROS": "Otros"}
+    col = {**PRES_COL, "OTROS": "#d7dbe2"}
+    tot = [sum(T[k][i] for k in orden) for i in range(len(dias))]
+    ds = [{"label": nom[k], "data": [T[k][i] / tot[i] * 100 if tot[i] else 0 for i in range(len(dias))], "raw": T[k],
+           "backgroundColor": col[k]} for k in orden]
+    lab = [[DIAS[t.weekday()], f"{t:%d/%m}"] for t in dias]
+    filas = ""
+    for k in orden:
+        filas += (f"<tr><td class='lt'><i style='background:{col[k]}'></i>{nom[k]}</td>"
+                  + "".join(f"<td><b>{T[k][i]:,}</b><span>{T[k][i] / tot[i] * 100:.0f}%</span></td>" if T[k][i] else "<td>–</td>"
+                            for i in range(len(dias)))
+                  + f"<td class='ac'><b>{sum(T[k]):,}</b><span>{sum(T[k]) / sum(tot) * 100:.0f}%</span></td></tr>")
+    return f"""<!doctype html><html><head><meta charset='utf-8'>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+body{{margin:0;background:transparent;font-family:'Segoe UI',Arial,sans-serif}}
+.bar{{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px;align-items:center}}
+.bar button{{font:700 14px 'Segoe UI',Arial;padding:9px 16px;border-radius:10px;border:1px solid #ccc;background:#fff;color:#111;cursor:pointer}}
+.bar button.p{{background:#c8102e;color:#fff;border-color:#c8102e}}.bar .msg{{font:600 13px 'Segoe UI',Arial;color:#3ecf7a}}
+#hoja{{background:#f5f7fa;color:#1f2430;padding:22px 24px 16px;border-radius:14px;overflow:auto}}
+#hoja:fullscreen{{border-radius:0}}#hoja.exp{{border-radius:0}}
+{CSS_BANDA}
+.tb{{background:#fff;border:1px solid #e3e7ee;border-radius:14px;overflow:hidden;margin-bottom:18px;box-shadow:0 2px 6px rgba(20,30,50,.06)}}
+.exp .tb{{box-shadow:none}}
+.th{{background:#a3112a;color:#fff;font-weight:800;font-size:15px;letter-spacing:.04em;text-transform:uppercase;padding:10px 14px}}
+.ley{{display:flex;gap:26px;padding:12px 18px 0;font-size:15px;font-weight:600}}
+.ley i,td.lt i{{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:8px;vertical-align:-2px}}
+.cv{{position:relative;height:380px;padding:8px 16px 12px}}
+table{{border-collapse:collapse;width:100%;font-size:16px;color:#14171f}}
+th,td{{padding:9px 12px;border-bottom:1px solid #edf0f4;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}}
+th{{background:#f6eef0;font-weight:700}}td.lt{{text-align:left;font-weight:600}}td b{{font-weight:600}}
+td span{{display:inline-block;min-width:44px;margin-left:8px;color:#a3112a;font-weight:700}}td.ac{{background:#faf3f4}}
+tr.tg td{{background:#5e0d18;color:#fff;font-weight:700;font-size:17px;border:0}}tr.tg td.tt{{background:#e53935}}
+</style></head><body>
+<div class='bar'><button class='p' onclick='pant()'>⛶ Pantalla completa</button><button onclick='img()'>⬇ Imagen HD</button>
+<button onclick='copiar()'>📋 Copiar imagen</button><span id='msg' class='msg'></span></div>
+<div id='hoja'>
+{_banda("Presentación por día · cajas eq.", "", "Hasta", f"{x['fin']:%d/%m/%Y}")}
+<div class='tb'><div class='th'>% por presentación · últimos {len(dias)} días</div>
+<div class='ley'>{''.join(f"<span><i style='background:{col[k]}'></i>{nom[k]}</span>" for k in orden)}</div>
+<div class='cv'><canvas id='c'></canvas></div></div>
+<div class='tb'><div class='th'>Cajas eq. y % por presentación</div><table>
+<tr><th style='text-align:left'>Presentación</th>{''.join(f"<th>{a} {b}</th>" for a, b in lab)}<th>{len(dias)} días</th></tr>{filas}
+<tr class='tg'><td style='text-align:left'>Total día</td>{''.join(f"<td>{t:,}</td>" for t in tot)}<td class='tt'>{sum(tot):,}</td></tr></table></div>
+</div>
+<script>
+const DS={json.dumps(ds)},L={json.dumps(lab)};
+const etq={{id:'e',afterDatasetsDraw(ch){{const c=ch.ctx;c.save();c.textAlign='center';c.textBaseline='middle';
+ ch.data.datasets.forEach((s,i)=>{{ch.getDatasetMeta(i).data.forEach((b,j)=>{{const v=s.data[j];if(v<4)return;const h=Math.abs(b.base-b.y);
+  c.fillStyle=(i>=2)?'#1f2430':'#fff';c.font='800 16px Segoe UI,Arial';c.fillText(Math.round(v)+'%',b.x,(b.y+b.base)/2-(h>44?9:0));
+  if(h>44){{c.font='600 13px Segoe UI,Arial';c.fillText((s.raw[j]/1000).toFixed(1)+'k',b.x,(b.y+b.base)/2+10)}}}})}});c.restore()}}}};
+new Chart(document.getElementById('c'),{{type:'bar',data:{{labels:L,datasets:DS.map(s=>({{...s,borderWidth:0,barPercentage:.72}}))}},plugins:[etq],
+ options:{{responsive:true,maintainAspectRatio:false,animation:false,plugins:{{legend:{{display:false}},
+  tooltip:{{callbacks:{{label:c=>' '+c.dataset.label+': '+c.dataset.raw[c.dataIndex].toLocaleString('en-US')+' ('+Math.round(c.parsed.y)+'%)'}}}}}},
+  scales:{{x:{{stacked:true,grid:{{display:false}},ticks:{{color:'#3a4150',font:{{size:13,weight:'700'}}}}}},
+   y:{{stacked:true,max:100,ticks:{{callback:v=>v+'%',color:'#7a8291'}},grid:{{color:'#edf0f4'}}}}}}}}}});
+async function pant(){{const e=document.getElementById('hoja');try{{if(document.fullscreenElement){{await document.exitFullscreen();return}}await e.requestFullscreen()}}catch(x){{}}}}
+async function captura(){{const e=document.getElementById('hoja');const st=e.getAttribute('style')||'';window.scrollTo(0,0);
+ e.classList.add('exp');e.style.cssText=st+';overflow:visible;position:absolute;left:0;top:0;z-index:9999;width:1500px';
+ Object.values(Chart.instances).forEach(c=>c.resize());await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+ try{{return await html2canvas(e,{{scale:2.6,backgroundColor:'#f5f7fa',logging:false,windowWidth:e.offsetWidth+40,windowHeight:e.offsetHeight+40,
+  scrollX:0,scrollY:0,x:0,y:0,width:e.offsetWidth,height:e.offsetHeight}})}}
+ finally{{e.setAttribute('style',st);e.classList.remove('exp');Object.values(Chart.instances).forEach(c=>c.resize())}}}}
+function aviso(t){{const m=document.getElementById('msg');m.textContent=t;clearTimeout(window._t);window._t=setTimeout(()=>m.textContent='',6000)}}
+function bajar(c){{const a=document.createElement('a');a.download='presentacion_por_dia_{x['fin']:%d%m}.png';a.href=c.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove()}}
+async function img(){{if(!window.html2canvas)return;bajar(await captura())}}
+async function copiar(){{if(!window.html2canvas)return;aviso('Preparando…');const pr=captura();
+try{{await navigator.clipboard.write([new ClipboardItem({{'image/png':pr.then(c=>new Promise(r=>c.toBlob(r,'image/png')))}})]);aviso('✅ Copiada: pégala con Ctrl+V')}}
+catch(x){{bajar(await pr);aviso('Tu navegador no deja copiar aquí: se descargó la imagen')}}}}
+</script></body></html>"""

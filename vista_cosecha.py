@@ -1098,6 +1098,12 @@ def vista_packing():
         components.html(ap.html_lineas(ap.datos_lineas(d)), height=980, scrolling=True)
     except Exception as e:
         st.warning(f"No se pudo armar el gráfico por semana y día: {e}")
+    # ---- cuarto reporte: presentacion por dia (bolsa, clamshell, bolsa papel, punnet) en % y cajas
+    html("<div class='pd-band' style='margin:26px 0 8px'>Presentación por día</div>")
+    try:
+        components.html(ap.html_presentacion(ap.datos_presentacion(d)), height=1060, scrolling=True)
+    except Exception as e:
+        st.warning(f"No se pudo armar el gráfico de presentación: {e}")
 
 
 def vista_directorio(lotes_visibles):

@@ -490,18 +490,19 @@ body{{margin:0;background:transparent;font-family:'Segoe UI',Arial,sans-serif}}
 .pie{{font-size:12.5px;color:#7a8291;margin-top:4px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}}
 .tot{{position:absolute;top:16px;left:84px;z-index:2;background:#5e0d18;color:#fff;border-radius:10px;padding:8px 16px;text-align:left;
   box-shadow:0 2px 6px rgba(20,30,50,.15)}}.exp .tot{{box-shadow:none}}
+.th button.hd{{margin-left:14px;font:700 12.5px 'Segoe UI',Arial;padding:4px 12px;border-radius:8px;border:1px solid #fff;
+  background:#fff;color:#a3112a;cursor:pointer;text-transform:none;letter-spacing:0}}.exp .th button.hd{{display:none}}
 .tot span{{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.85}}
 .tot b{{display:block;font-size:24px;font-weight:800;line-height:1.15}}.tot small{{font-size:12px;opacity:.85}}
 </style></head><body>
 <div class='bar'><button class='p' onclick='pant()'>⛶ Pantalla completa</button><button onclick='img()'>⬇ Imagen HD</button>
-<button onclick='copiar()'>📋 Copiar imagen</button>
-<button onclick="img('tdia')">⬇ Imagen solo por día</button><button onclick="copiar('tdia')">📋 Copiar solo por día</button>
-<span id='msg' class='msg'></span></div>
+<button onclick='copiar()'>📋 Copiar imagen</button><span id='msg' class='msg'></span></div>
 <div id='hoja'>
 {_banda("Cajas procesadas por semana y por día", "", "Hasta", f"{x['fin']:%d/%m/%Y}")}
 <div class='tb'><div class='th'>Por semana<span>{"Semana " + sm["lab"][0][4:] + " en curso (" + str(sm["dias"]) + (" día)" if sm["dias"] == 1 else " días)") if sm and sm["curso"] else ""}</span></div>
 <div class='cv'><canvas id='cs'></canvas></div></div>
-<div class='tb' id='tdia'><div class='th'>Por día<span>Promedio {x["prom"]:,.0f} cajas por día con packing · {x["n"]} días</span></div>
+<div class='tb' id='tdia'><div class='th'>Por día<span>Promedio {x["prom"]:,.0f} cajas por día con packing · {x["n"]} días
+<button class='hd' onclick="img('tdia')" title='Descargar solo este gráfico'>⬇ Imagen HD</button></span></div>
 <div class='cv'><div class='tot'><span>Total acumulado</span><b>{x["tot"]:,.0f}</b><small>cajas eq.</small></div><canvas id='cd'></canvas></div></div>
 <div class='pie'><span>Cajas equivalentes del diario de packing · solo días con packing</span><span>El Pedregal · Control de Calidad</span></div>
 </div>

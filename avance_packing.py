@@ -488,6 +488,10 @@ body{{margin:0;background:transparent;font-family:'Segoe UI',Arial,sans-serif}}
 .th span{{font-weight:600;text-transform:none;letter-spacing:0;opacity:.9}}
 .cv{{position:relative;height:340px;padding:14px 16px 10px}}
 .pie{{font-size:12.5px;color:#7a8291;margin-top:4px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}}
+.tot{{position:absolute;top:14px;right:26px;z-index:2;background:#5e0d18;color:#fff;border-radius:10px;padding:8px 16px;text-align:right;
+  box-shadow:0 2px 6px rgba(20,30,50,.15)}}.exp .tot{{box-shadow:none}}
+.tot span{{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.85}}
+.tot b{{display:block;font-size:24px;font-weight:800;line-height:1.15}}.tot small{{font-size:12px;opacity:.85}}
 </style></head><body>
 <div class='bar'><button class='p' onclick='pant()'>⛶ Pantalla completa</button><button onclick='img()'>⬇ Imagen HD</button>
 <button onclick='copiar()'>📋 Copiar imagen</button><span id='msg' class='msg'></span></div>
@@ -496,7 +500,7 @@ body{{margin:0;background:transparent;font-family:'Segoe UI',Arial,sans-serif}}
 <div class='tb'><div class='th'>Por semana<span>{"Semana " + sm["lab"][0][4:] + " en curso (" + str(sm["dias"]) + (" día)" if sm["dias"] == 1 else " días)") if sm and sm["curso"] else ""}</span></div>
 <div class='cv'><canvas id='cs'></canvas></div></div>
 <div class='tb'><div class='th'>Por día<span>Promedio {x["prom"]:,.0f} cajas por día con packing · {x["n"]} días</span></div>
-<div class='cv'><canvas id='cd'></canvas></div></div>
+<div class='cv'><div class='tot'><span>Total acumulado</span><b>{x["tot"]:,.0f}</b><small>cajas eq.</small></div><canvas id='cd'></canvas></div></div>
 <div class='pie'><span>Cajas equivalentes del diario de packing · solo días con packing</span><span>El Pedregal · Control de Calidad</span></div>
 </div>
 <script>
@@ -512,7 +516,7 @@ function linea(id,L,V,ult){{return new Chart(document.getElementById(id),{{type:
  data:{{labels:L,datasets:[{{data:V,borderColor:'#a3112a',borderWidth:3,tension:0,fill:true,
   backgroundColor:'rgba(163,17,42,.08)',pointRadius:V.map((v,i)=>i==V.length-1?7:4),
   pointBackgroundColor:V.map((v,i)=>i==V.length-1&&ult?'#fff':'#a3112a'),pointBorderColor:'#a3112a',pointBorderWidth:2}}]}},plugins:[etq],
- options:{{responsive:true,maintainAspectRatio:false,animation:false,layout:{{padding:{{top:24,right:10}}}},
+ options:{{responsive:true,maintainAspectRatio:false,animation:false,layout:{{padding:{{top:id=='cd'?82:24,right:10}}}},
   plugins:{{legend:{{display:false}},tooltip:{{callbacks:{{title:c=>c[0].label.replace(',',' '),label:c=>' '+Math.round(c.parsed.y).toLocaleString('en-US')+' cajas'}}}}}},
   scales:{{x:{{ticks:{{color:'#3a4150',font:{{size:11,weight:'600'}},autoSkip:L.length>45,maxRotation:0}},grid:{{display:false}}}},
    y:{{beginAtZero:true,ticks:{{color:'#7a8291',callback:v=>k(v)}},grid:{{color:'#edf0f4'}}}}}}}}}})}}

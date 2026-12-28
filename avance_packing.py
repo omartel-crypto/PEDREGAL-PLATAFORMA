@@ -464,14 +464,14 @@ def datos_lineas(d):
         sems.append({"lab": [f"Sem {w}", rango], "v": round(float(f["sum"])),
                      "dias": int(f["size"]), "curso": bool(fin == dias.max() and fin.weekday() < 6)})
     dias = [{"lab": [DIAS[x.weekday()], f"{x:%d/%m}"], "v": round(float(v))} for x, v in s.items()]
-    # grafico "por dia": primero las semanas anteriores (promedio por dia con packing) y luego los ultimos 7 dias
+    # grafico "por dia": primero las semanas anteriores (total de la semana, eje izquierdo) y luego los ultimos 7 dias (eje derecho)
     ini7 = fin - pd.Timedelta(days=6)
     a, b = s[s.index < ini7], s[s.index >= ini7]
     ia = a.index.isocalendar()
     mix = []
     for (yy, w), g in a.groupby([ia["year"].values, ia["week"].values]):
-        mix.append({"lab": [f"Sem {w}", "prom./día"], "v": round(float(g.mean())), "tot": round(float(g.sum())),
-                    "dias": int(len(g))})
+        mix.append({"lab": [f"Sem {w}", f"{g.index.min():%d/%m}–{g.index.max():%d/%m}"], "v": round(float(g.sum())),
+                    "tot": round(float(g.sum())), "dias": int(len(g))})
     corte = len(mix)
     mix += [{"lab": [DIAS[x.weekday()], f"{x:%d/%m}"], "v": round(float(v))} for x, v in b.items()]
     return {"sem": sems, "dia": dias, "mix": mix, "corte": corte, "fin": fin, "tot": float(s.sum()), "prom": float(s.mean()) if len(s) else 0.0,
@@ -540,7 +540,27 @@ function linea(id,L,V,ult){{return new Chart(document.getElementById(id),{{type:
   scales:{{x:{{offset:true,ticks:{{color:'#3a4150',font:{{size:11,weight:'600'}},autoSkip:L.length>45,maxRotation:0}},grid:{{display:false}}}},
    y:{{beginAtZero:true,ticks:{{color:'#7a8291',callback:v=>k(v)}},grid:{{color:'#edf0f4'}}}}}}}}}})}}
 linea('cs',D.sem.map(s=>s.lab),D.sem.map(s=>s.v),D.sem.length&&D.sem[D.sem.length-1].curso);
-linea('cd',D.mix.map(s=>s.lab),D.mix.map(s=>s.v),false);
+(function(){{const K=D.corte,L=D.mix.map(s=>s.lab),W=D.mix.map((s,i)=>i<K?s.v:null),Dd=D.mix.map((s,i)=>i>=K?s.v:null);
+ const kk=v=>v>=1000?(v/1000).toFixed(1).replace('.0','')+'k':v;
+ const et={{id:'et2',afterDatasetsDraw(ch){{const c=ch.ctx,a=ch.chartArea;c.save();c.textAlign='center';
+  const xs=K>0&&K<L.length?(ch.getDatasetMeta(0).data[K-1].x+ch.getDatasetMeta(1).data[K].x)/2:null;
+  if(xs){{c.strokeStyle='#c9a7ae';c.lineWidth=1.5;c.setLineDash([4,4]);c.beginPath();c.moveTo(xs,a.top);c.lineTo(xs,a.bottom);c.stroke();c.setLineDash([]);
+   c.font='700 12px Segoe UI,Arial';c.fillStyle='#7a8291';c.fillText('Semanas anteriores · total de la semana (eje izq.)',(a.left+xs)/2+70,a.top+12);
+   c.fillText('Últimos 7 días · cajas del día (eje der.)',(xs+a.right)/2,a.top+12);
+   const y=ch.scales.yd.getPixelForValue(PROM);c.strokeStyle='#e0a100';c.lineWidth=2;c.setLineDash([7,5]);c.beginPath();c.moveTo(xs,y);c.lineTo(a.right,y);c.stroke();
+   c.setLineDash([]);c.fillStyle='#b07d00';c.textAlign='left';c.fillText('Promedio día '+Math.round(PROM).toLocaleString('en-US'),xs+8,y-6);c.textAlign='center'}}
+  c.font='700 12px Segoe UI,Arial';c.fillStyle='#1f2430';
+  [0,1].forEach(j=>ch.getDatasetMeta(j).data.forEach((p,i)=>{{const v=ch.data.datasets[j].data[i];if(v==null)return;c.fillText(kk(v),p.x,p.y-10)}}));c.restore()}}}};
+ const pt=(V,col)=>({{data:V,borderColor:col,borderWidth:3,tension:0,fill:true,spanGaps:false,backgroundColor:'rgba(163,17,42,.08)',
+  pointRadius:V.map((v,i)=>i==V.length-1?7:4),pointBackgroundColor:col,pointBorderColor:col,pointBorderWidth:2}});
+ new Chart(document.getElementById('cd'),{{type:'line',data:{{labels:L,datasets:[{{...pt(W,'#5e0d18'),yAxisID:'ys'}},{{...pt(Dd,'#a3112a'),yAxisID:'yd'}}]}},plugins:[et],
+  options:{{responsive:true,maintainAspectRatio:false,animation:false,layout:{{padding:{{top:24,right:10}}}},
+   plugins:{{legend:{{display:false}},tooltip:{{callbacks:{{title:c=>c[0].label.replace(',',' '),
+    label:c=>c.datasetIndex==0?' Total semana '+Math.round(c.parsed.y).toLocaleString('en-US')+' cajas ('+D.mix[c.dataIndex].dias+' días)':' '+Math.round(c.parsed.y).toLocaleString('en-US')+' cajas'}}}}}},
+   scales:{{x:{{offset:true,ticks:{{color:'#3a4150',font:{{size:11,weight:'600'}},maxRotation:0}},grid:{{display:false}}}},
+    ys:{{position:'left',beginAtZero:true,grace:'12%',ticks:{{color:'#5e0d18',callback:v=>kk(v)}},grid:{{color:'#edf0f4'}},title:{{display:true,text:'Total semana',color:'#5e0d18'}}}},
+    yd:{{position:'right',beginAtZero:true,grace:'12%',ticks:{{color:'#a3112a',callback:v=>kk(v)}},grid:{{display:false}},title:{{display:true,text:'Cajas del día',color:'#a3112a'}}}}}}}}}});
+}})();
 async function pant(){{const e=document.getElementById('hoja');try{{if(document.fullscreenElement){{await document.exitFullscreen();return}}await e.requestFullscreen()}}catch(x){{}}}}
 async function captura(sel){{const e=document.getElementById('hoja'),t=sel?document.getElementById(sel):e;const st=e.getAttribute('style')||'';window.scrollTo(0,0);
  e.classList.add('exp');e.style.cssText=st+';position:absolute;left:0;top:0;z-index:9999;width:1500px';

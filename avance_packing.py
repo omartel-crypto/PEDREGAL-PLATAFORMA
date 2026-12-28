@@ -464,13 +464,23 @@ def datos_lineas(d):
         sems.append({"lab": [f"Sem {w}", rango], "v": round(float(f["sum"])),
                      "dias": int(f["size"]), "curso": bool(fin == dias.max() and fin.weekday() < 6)})
     dias = [{"lab": [DIAS[x.weekday()], f"{x:%d/%m}"], "v": round(float(v))} for x, v in s.items()]
-    return {"sem": sems, "dia": dias, "fin": fin, "tot": float(s.sum()), "prom": float(s.mean()) if len(s) else 0.0,
+    # grafico "por dia": primero las semanas anteriores (promedio por dia con packing) y luego los ultimos 7 dias
+    ini7 = fin - pd.Timedelta(days=6)
+    a, b = s[s.index < ini7], s[s.index >= ini7]
+    ia = a.index.isocalendar()
+    mix = []
+    for (yy, w), g in a.groupby([ia["year"].values, ia["week"].values]):
+        mix.append({"lab": [f"Sem {w}", "prom./día"], "v": round(float(g.mean())), "tot": round(float(g.sum())),
+                    "dias": int(len(g))})
+    corte = len(mix)
+    mix += [{"lab": [DIAS[x.weekday()], f"{x:%d/%m}"], "v": round(float(v))} for x, v in b.items()]
+    return {"sem": sems, "dia": dias, "mix": mix, "corte": corte, "fin": fin, "tot": float(s.sum()), "prom": float(s.mean()) if len(s) else 0.0,
             "n": len(s)}
 
 
 def html_lineas(x):
     import json
-    js = json.dumps({"sem": x["sem"], "dia": x["dia"]})
+    js = json.dumps({"sem": x["sem"], "dia": x["dia"], "mix": x["mix"], "corte": x["corte"]})
     sm = x["sem"][-1] if x["sem"] else None
     return f"""<!doctype html><html><head><meta charset='utf-8'>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
@@ -503,7 +513,7 @@ body{{margin:0;background:transparent;font-family:'Segoe UI',Arial,sans-serif}}
 {_banda("Cajas procesadas por semana y por día", "", "Hasta", f"{x['fin']:%d/%m/%Y}")}
 <div class='tb'><div class='th'>Por semana<span>{"Semana " + sm["lab"][0][4:] + " en curso (" + str(sm["dias"]) + (" día)" if sm["dias"] == 1 else " días)") if sm and sm["curso"] else ""}</span></div>
 <div class='cv'><canvas id='cs'></canvas></div></div>
-<div class='tb' id='tdia'><div class='th'>Por día<span>Promedio {x["prom"]:,.0f} cajas por día con packing · {x["n"]} días
+<div class='tb' id='tdia'><div class='th'>Por día · semanas anteriores y últimos 7 días<span>Promedio {x["prom"]:,.0f} cajas por día con packing · {x["n"]} días
 <button class='hd' onclick="img('tdia')" title='Descargar solo este gráfico'>⬇ Imagen HD</button></span></div>
 <div class='cv'><div class='tot'><span>Total acumulado</span><b>{x["tot"]:,.0f}</b><small>cajas eq.</small></div><canvas id='cd'></canvas></div></div>
 <div class='pie'><span>Cajas equivalentes del diario de packing · solo días con packing</span><span>El Pedregal · Control de Calidad</span></div>
@@ -514,19 +524,23 @@ const k=v=>v>=1000?(v/1000).toFixed(1).replace('.0','')+'k':v;
 const etq={{id:'etq',afterDatasetsDraw(ch){{const m=ch.getDatasetMeta(0),c=ch.ctx,vs=ch.data.datasets[0].data,n=vs.length;
  c.save();c.font='700 '+(n>40?10:12)+'px Segoe UI,Arial';c.fillStyle='#1f2430';c.textAlign='center';
  if(ch.canvas.id=='cd'){{const a=ch.chartArea,y=ch.scales.y.getPixelForValue(PROM);c.strokeStyle='#e0a100';c.lineWidth=2;c.setLineDash([7,5]);
-  c.beginPath();c.moveTo(a.left,y);c.lineTo(a.right,y);c.stroke();c.setLineDash([]);c.fillStyle='#b07d00';c.textAlign='right';
-  c.fillText('Promedio '+Math.round(PROM).toLocaleString('en-US'),a.right,y-6);c.fillStyle='#1f2430';c.textAlign='center'}}
+  c.beginPath();c.moveTo(a.left,y);c.lineTo(a.right,y);c.stroke();c.setLineDash([]);c.fillStyle='#b07d00';c.textAlign='left';
+  c.fillText('Promedio '+Math.round(PROM).toLocaleString('en-US'),a.left+8,y-6);c.fillStyle='#1f2430';c.textAlign='center';
+  const K=D.corte;if(K>0&&K<n){{const xs=(m.data[K-1].x+m.data[K].x)/2;c.strokeStyle='#c9a7ae';c.lineWidth=1.5;c.setLineDash([4,4]);
+   c.beginPath();c.moveTo(xs,a.top);c.lineTo(xs,a.bottom);c.stroke();c.setLineDash([]);c.font='700 12px Segoe UI,Arial';c.fillStyle='#7a8291';
+   c.fillText('Semanas anteriores · promedio por día',(a.left+xs)/2+60,a.top+12);c.fillText('Últimos 7 días',(xs+a.right)/2,a.top+12);
+   c.font='700 12px Segoe UI,Arial';c.fillStyle='#1f2430'}}}}
  m.data.forEach((p,i)=>{{if(n>40&&i%2&&i!=n-1)return;c.fillText(ch.canvas.id=='cs'?Math.round(vs[i]).toLocaleString('en-US'):k(vs[i]),p.x,p.y-10)}});c.restore()}}}};
 function linea(id,L,V,ult){{return new Chart(document.getElementById(id),{{type:'line',
  data:{{labels:L,datasets:[{{data:V,borderColor:'#a3112a',borderWidth:3,tension:0,fill:true,
   backgroundColor:'rgba(163,17,42,.08)',pointRadius:V.map((v,i)=>i==V.length-1?7:4),
   pointBackgroundColor:V.map((v,i)=>i==V.length-1&&ult?'#fff':'#a3112a'),pointBorderColor:'#a3112a',pointBorderWidth:2}}]}},plugins:[etq],
  options:{{responsive:true,maintainAspectRatio:false,animation:false,layout:{{padding:{{top:24,right:10}}}},
-  plugins:{{legend:{{display:false}},tooltip:{{callbacks:{{title:c=>c[0].label.replace(',',' '),label:c=>' '+Math.round(c.parsed.y).toLocaleString('en-US')+' cajas'}}}}}},
-  scales:{{x:{{ticks:{{color:'#3a4150',font:{{size:11,weight:'600'}},autoSkip:L.length>45,maxRotation:0}},grid:{{display:false}}}},
+  plugins:{{legend:{{display:false}},tooltip:{{callbacks:{{title:c=>c[0].label.replace(',',' '),label:c=>(c.chart.canvas.id=='cd'&&c.dataIndex<D.corte)?' Promedio '+Math.round(c.parsed.y).toLocaleString('en-US')+' cajas/día · total '+D.mix[c.dataIndex].tot.toLocaleString('en-US')+' ('+D.mix[c.dataIndex].dias+' días)':' '+Math.round(c.parsed.y).toLocaleString('en-US')+' cajas'}}}}}},
+  scales:{{x:{{offset:true,ticks:{{color:'#3a4150',font:{{size:11,weight:'600'}},autoSkip:L.length>45,maxRotation:0}},grid:{{display:false}}}},
    y:{{beginAtZero:true,ticks:{{color:'#7a8291',callback:v=>k(v)}},grid:{{color:'#edf0f4'}}}}}}}}}})}}
 linea('cs',D.sem.map(s=>s.lab),D.sem.map(s=>s.v),D.sem.length&&D.sem[D.sem.length-1].curso);
-linea('cd',D.dia.map(s=>s.lab),D.dia.map(s=>s.v),false);
+linea('cd',D.mix.map(s=>s.lab),D.mix.map(s=>s.v),false);
 async function pant(){{const e=document.getElementById('hoja');try{{if(document.fullscreenElement){{await document.exitFullscreen();return}}await e.requestFullscreen()}}catch(x){{}}}}
 async function captura(sel){{const e=document.getElementById('hoja'),t=sel?document.getElementById(sel):e;const st=e.getAttribute('style')||'';window.scrollTo(0,0);
  e.classList.add('exp');e.style.cssText=st+';position:absolute;left:0;top:0;z-index:9999;width:1500px';

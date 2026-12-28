@@ -1083,6 +1083,12 @@ def vista_packing():
         estado = {int(num_lote(l)): ("FIN" if e["estado"] == "Terminada" else "PROCESO") for l, e in estado_lotes().items()}
     except Exception:
         estado = {}
+    try:                                   # lo puesto a mano manda, aunque el lote no tenga registros de campo (ej. L82)
+        for l, (e, _) in estados_manuales().items():
+            if e in ("Terminada", "En cosecha"):
+                estado[int(num_lote(l))] = "FIN" if e == "Terminada" else "PROCESO"
+    except Exception:
+        pass
     r = ap.datos(d, g, estado)
     components.html(ap.html(r, nom or ""), height=470 + 46 * (len(r["filas"]) + 1), scrolling=True)
     # ---- segundo reporte: por lote, por variedad y test block (para copiar y pegar en una sola imagen)
@@ -1307,7 +1313,7 @@ def ficha(lote_id):
 
 def plano_svg(lote_id, W=330, H=300, marcados=()):
     """Dibujo del lote con sus cuarteles (sin satelite), coloreado por actividad de cosecha."""
-    feats = [f for f in _CTX["geo"]["features"] if f["properties"]["lote_id"] == lote_id]
+    feats = [f for f in _CTX["geo"]["features"] if f["properties"]["lote_id"] == lote_id and f.get("geometry")]
     if not feats:
         return ""
 

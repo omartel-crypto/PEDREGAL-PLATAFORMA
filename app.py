@@ -295,7 +295,9 @@ st.markdown(f"""
 @st.cache_data
 def cargar_geo():
     with open(GEO, encoding="utf-8") as f:
-        return json.load(f)
+        geo = json.load(f)
+    import geo_extra                       # lotes del maestro sin poligono en el mapa (ej. L82)
+    return geo_extra.agregar_sin_mapa(geo)
 
 
 @st.cache_resource
@@ -640,7 +642,7 @@ feats, lats, lons = [], [], []
 pr_idx = props.set_index("cuartel_id")
 for f in geo["features"]:
     p = f["properties"]
-    if p["cuartel_id"] not in VISIBLES:
+    if p["cuartel_id"] not in VISIBLES or not f.get("geometry"):   # sin poligono: no se dibuja
         continue
     p2 = dict(p)
     p2["variedad"] = VAR_CU.get(p["cuartel_id"], p["variedad"])

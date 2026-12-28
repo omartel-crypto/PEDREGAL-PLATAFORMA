@@ -95,6 +95,8 @@ def contexto():
     from union_mapa import UnionMapa
     with open("cuarteles_pedregal.geojson", encoding="utf-8") as f:
         geo = json.load(f)
+    import geo_extra
+    geo = geo_extra.agregar_sin_mapa(geo)
     props = pd.DataFrame([f["properties"] for f in geo["features"]])
     props["variedad"] = props["variedad"].fillna("")
     with duckdb.connect(DB, read_only=True) as c:

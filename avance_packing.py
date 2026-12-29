@@ -257,7 +257,7 @@ SUGRA = {"FN": "SUGRA 49", "RR": "SUGRA 53", "S2": "SUGRA 62", "S6": "SUGRA 60",
 # proyeccion del test block = "CAJAS REALES CAMPO" del cuadro CAJAS TEST BLOCK 2026-2027 (Oscar, 18/12)
 # estado a mano de los ensayos (manda sobre el automatico de "sin packing en 3 dias") - Oscar 26/12
 TB_ESTADO = {"BEBOP": "En proceso", "SUGRA 57": "En proceso", "ARD 46": "Terminado", "ARD 35": "En proceso",
-             "ARD 45": "En proceso"}
+             "ARD 45": "En proceso", "SUGRA 54": "En proceso"}
 TB_PROY = {"SUGRA 49": 300, "SUGRA 48": 150, "SUGRA 62": 80, "SUGRA 63": 15, "SUGRA 56": 400, "SUGRA 54": 1900,
            "SUGRA 53": 500, "SUGRA 57": 1500, "BEBOP": 800, "SUGRA 60": 200, "ARD 45": 700, "ARD 46": 1200,
            "SUGRA 61": 30, "GG-708": 15, "MF2225": 1, "ARD 35": 1200}

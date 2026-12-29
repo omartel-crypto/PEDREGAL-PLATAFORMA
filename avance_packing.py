@@ -252,7 +252,7 @@ catch(x){{bajar(await pr);aviso('Tu navegador no deja copiar aquí: se descargó
 # el programa de cosecha trae cruzada la proyeccion de estos dos ensayos (confirmado por Oscar 17/12)
 PROY_CORRIGE = {"SUGRA 62": "SUGRA 63", "SUGRA 63": "SUGRA 62"}
 SUGRA = {"FN": "SUGRA 49", "RR": "SUGRA 53", "S2": "SUGRA 62", "S6": "SUGRA 60", "SE": "SUGRA 63",
-         "FC": "ARD 35", "FV": "SUGRA 57", "BB": "BEBOP", "A6": "ARD 46",
+         "FC": "ARD 35", "FV": "SUGRA 57", "BB": "BEBOP", "A6": "ARD 46", "A5": "ARD 45",
          "AP": "SUGRA 54"}   # 282-AP es la SUGRA 54 (ensayo), aunque el diario la trae con variedad AP
 # proyeccion del test block = "CAJAS REALES CAMPO" del cuadro CAJAS TEST BLOCK 2026-2027 (Oscar, 18/12)
 # estado a mano de los ensayos (manda sobre el automatico de "sin packing en 3 dias") - Oscar 26/12

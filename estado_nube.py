@@ -64,4 +64,6 @@ def subir(origen):
             err = "GitHub no confirmó el archivo"
         except Exception as e:
             err = str(e)[:160]
+            if getattr(e, "code", None) in (401, 403, 404):   # token vencido o sin permiso: no sirve reintentar
+                return False, f"GitHub rechazó el GITHUB_TOKEN ({e.code}): renueva el token en Secrets"
     return False, err

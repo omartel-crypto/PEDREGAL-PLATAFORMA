@@ -726,12 +726,16 @@ def admin(lotes_visibles):
                                            help="Vacío = automático. Excluir = el lote no aparece (ej. error de digitación)."),
                                        "Nota": st.column_config.TextColumn(help="Por qué lo cambiaste")})
     if st.button("💾  Guardar estados", type="primary"):
-        pd.DataFrame({"lote_id": ed["Lote"], "estado_automatico": ed["Automático"],
-                      "estado_manual": ed["Estado a mano"].fillna(""), "nota": ed["Nota"].fillna("")}).to_excel(
-            ESTADOS_XLSX, index=False)
+        nuevo = pd.DataFrame({"lote_id": ed["Lote"], "estado_automatico": ed["Automático"],
+                              "estado_manual": ed["Estado a mano"].fillna(""), "nota": ed["Nota"].fillna("")})
+        # se conservan los lotes puestos a mano que no salen en la tabla (ej. L82, sin muestras de campo)
+        otros = [{"lote_id": l, "estado_automatico": "", "estado_manual": e, "nota": n_}
+                 for l, (e, n_) in man.items() if l not in set(nuevo["lote_id"].str.upper())]
+        pd.concat([nuevo, pd.DataFrame(otros)], ignore_index=True).to_excel(ESTADOS_XLSX, index=False)
         import estado_nube
-        ok, msg = estado_nube.subir(ESTADOS_XLSX) if os.name != "nt" else (True, "en la laptop")
-        st.cache_data.clear()
+        with st.spinner("Guardando…"):
+            ok, msg = estado_nube.subir(ESTADOS_XLSX) if os.name != "nt" else (True, "en la laptop")
+        _estado_lotes.clear()              # solo se recalcula el estado (no toda la plataforma: asi no se pone lenta)
         if ok:
             st.session_state["_msg_estado"] = ("ok", "Guardado. Ya se aplica para todos los usuarios y se mantiene "
                                                      "aunque la app se reinicie.")

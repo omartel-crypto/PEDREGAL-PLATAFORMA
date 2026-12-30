@@ -501,7 +501,8 @@ body{{margin:0;background:transparent;font-family:'Segoe UI',Arial,sans-serif}}
 .th span{{font-weight:600;text-transform:none;letter-spacing:0;opacity:.9}}
 .cv{{position:relative;height:340px;padding:14px 16px 10px}}
 .pie{{font-size:12.5px;color:#7a8291;margin-top:4px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}}
-.tot{{position:absolute;top:16px;left:84px;z-index:2;background:#5e0d18;color:#fff;border-radius:10px;padding:8px 16px;text-align:left;
+.tfila{{padding:14px 18px 0}}.cvd{{height:380px}}
+.tot{{display:inline-block;background:#5e0d18;color:#fff;border-radius:10px;padding:8px 16px;text-align:left;
   box-shadow:0 2px 6px rgba(20,30,50,.15)}}.exp .tot{{box-shadow:none}}
 .th button.hd{{margin-left:14px;font:700 12.5px 'Segoe UI',Arial;padding:4px 12px;border-radius:8px;border:1px solid #fff;
   background:#fff;color:#a3112a;cursor:pointer;text-transform:none;letter-spacing:0}}.exp .th button.hd{{display:none}}
@@ -516,7 +517,8 @@ body{{margin:0;background:transparent;font-family:'Segoe UI',Arial,sans-serif}}
 <div class='cv'><canvas id='cs'></canvas></div></div>
 <div class='tb' id='tdia'><div class='th'>Por día · semanas anteriores y últimos 7 días<span>Promedio {x["prom"]:,.0f} cajas por día con packing · {x["n"]} días
 <button class='hd' onclick="img('tdia')" title='Descargar solo este gráfico'>⬇ Imagen HD</button></span></div>
-<div class='cv'><div class='tot'><span>Total acumulado</span><b>{x["tot"]:,.0f}</b><small>cajas eq.</small></div><canvas id='cd'></canvas></div></div>
+<div class='tfila'><div class='tot'><span>Total acumulado</span><b>{x["tot"]:,.0f}</b><small>cajas eq.</small></div></div>
+<div class='cv cvd'><canvas id='cd'></canvas></div></div>
 <div class='pie'><span>Cajas equivalentes del diario de packing · solo días con packing</span><span>El Pedregal · Control de Calidad</span></div>
 </div>
 <script>
@@ -531,7 +533,8 @@ const etq={{id:'etq',afterDatasetsDraw(ch){{const m=ch.getDatasetMeta(0),c=ch.ct
    c.beginPath();c.moveTo(xs,a.top);c.lineTo(xs,a.bottom);c.stroke();c.setLineDash([]);c.font='700 12px Segoe UI,Arial';c.fillStyle='#7a8291';
    c.fillText('Semanas anteriores · promedio por día',(a.left+xs)/2+60,a.top+12);c.fillText('Últimos 7 días',(xs+a.right)/2,a.top+12);
    c.font='700 12px Segoe UI,Arial';c.fillStyle='#1f2430'}}}}
- m.data.forEach((p,i)=>{{if(n>40&&i%2&&i!=n-1)return;c.fillText(ch.canvas.id=='cs'?Math.round(vs[i]).toLocaleString('en-US'):k(vs[i]),p.x,p.y-10)}});c.restore()}}}};
+ c.strokeStyle='#fff';c.lineWidth=4;c.lineJoin='round';
+ m.data.forEach((p,i)=>{{if(n>40&&i%2&&i!=n-1)return;const t=ch.canvas.id=='cs'?Math.round(vs[i]).toLocaleString('en-US'):k(vs[i]);c.strokeText(t,p.x,p.y-12);c.fillText(t,p.x,p.y-12)}});c.restore()}}}};
 function linea(id,L,V,ult){{return new Chart(document.getElementById(id),{{type:'line',
  data:{{labels:L,datasets:[{{data:V,borderColor:'#a3112a',borderWidth:3,tension:0,fill:true,
   backgroundColor:'rgba(163,17,42,.08)',pointRadius:V.map((v,i)=>i==V.length-1?7:4),
@@ -546,21 +549,22 @@ linea('cs',D.sem.map(s=>s.lab),D.sem.map(s=>s.v),D.sem.length&&D.sem[D.sem.lengt
  const et={{id:'et2',afterDatasetsDraw(ch){{const c=ch.ctx,a=ch.chartArea;c.save();c.textAlign='center';
   const xs=K>0&&K<L.length?(ch.getDatasetMeta(0).data[K-1].x+ch.getDatasetMeta(1).data[K].x)/2:null;
   if(xs){{c.strokeStyle='#c9a7ae';c.lineWidth=1.5;c.setLineDash([4,4]);c.beginPath();c.moveTo(xs,a.top);c.lineTo(xs,a.bottom);c.stroke();c.setLineDash([]);
-   c.font='700 12px Segoe UI,Arial';c.fillStyle='#7a8291';c.fillText('Semanas anteriores · total de la semana (eje izq.)',(a.left+xs)/2+70,a.top+12);
-   c.fillText('Últimos 7 días · cajas del día (eje der.)',(xs+a.right)/2,a.top+12);
+   c.font='700 12px Segoe UI,Arial';c.fillStyle='#7a8291';c.fillText('Semanas anteriores · total de la semana (eje izq.)',(a.left+xs)/2,a.top-22);
+   c.fillText('Últimos 7 días · cajas del día (eje der.)',(xs+a.right)/2,a.top-22);
    const y=ch.scales.yd.getPixelForValue(PROM);c.strokeStyle='#e0a100';c.lineWidth=2;c.setLineDash([7,5]);c.beginPath();c.moveTo(xs,y);c.lineTo(a.right,y);c.stroke();
-   c.setLineDash([]);c.fillStyle='#b07d00';c.textAlign='left';c.fillText('Promedio día '+Math.round(PROM).toLocaleString('en-US'),xs+8,y-6);c.textAlign='center'}}
+   c.setLineDash([]);c.fillStyle='#b07d00';c.textAlign='right';c.fillText('Promedio día '+Math.round(PROM).toLocaleString('en-US'),a.right-4,y+16);c.textAlign='center'}}
   c.font='700 12px Segoe UI,Arial';c.fillStyle='#1f2430';
-  [0,1].forEach(j=>ch.getDatasetMeta(j).data.forEach((p,i)=>{{const v=ch.data.datasets[j].data[i];if(v==null)return;c.fillText(kk(v),p.x,p.y-10)}}));c.restore()}}}};
+  c.strokeStyle='#fff';c.lineWidth=4;c.lineJoin='round';
+  [0,1].forEach(j=>ch.getDatasetMeta(j).data.forEach((p,i)=>{{const v=ch.data.datasets[j].data[i];if(v==null)return;c.strokeText(kk(v),p.x,p.y-12);c.fillText(kk(v),p.x,p.y-12)}}));c.restore()}}}};
  const pt=(V,col)=>({{data:V,borderColor:col,borderWidth:3,tension:0,fill:true,spanGaps:false,backgroundColor:'rgba(163,17,42,.08)',
   pointRadius:V.map((v,i)=>i==V.length-1?7:4),pointBackgroundColor:col,pointBorderColor:col,pointBorderWidth:2}});
  new Chart(document.getElementById('cd'),{{type:'line',data:{{labels:L,datasets:[{{...pt(W,'#5e0d18'),yAxisID:'ys'}},{{...pt(Dd,'#a3112a'),yAxisID:'yd'}}]}},plugins:[et],
-  options:{{responsive:true,maintainAspectRatio:false,animation:false,layout:{{padding:{{top:24,right:10}}}},
+  options:{{responsive:true,maintainAspectRatio:false,animation:false,layout:{{padding:{{top:40,right:10}}}},
    plugins:{{legend:{{display:false}},tooltip:{{callbacks:{{title:c=>c[0].label.replace(',',' '),
     label:c=>c.datasetIndex==0?' Total semana '+Math.round(c.parsed.y).toLocaleString('en-US')+' cajas ('+D.mix[c.dataIndex].dias+' días)':' '+Math.round(c.parsed.y).toLocaleString('en-US')+' cajas'}}}}}},
-   scales:{{x:{{offset:true,ticks:{{color:'#3a4150',font:{{size:11,weight:'600'}},maxRotation:0}},grid:{{display:false}}}},
-    ys:{{position:'left',beginAtZero:true,grace:'12%',ticks:{{color:'#5e0d18',callback:v=>kk(v)}},grid:{{color:'#edf0f4'}},title:{{display:true,text:'Total semana',color:'#5e0d18'}}}},
-    yd:{{position:'right',beginAtZero:true,grace:'12%',ticks:{{color:'#a3112a',callback:v=>kk(v)}},grid:{{display:false}},title:{{display:true,text:'Cajas del día',color:'#a3112a'}}}}}}}}}});
+   scales:{{x:{{offset:true,ticks:{{color:'#3a4150',font:{{size:11,weight:'600'}},maxRotation:0,autoSkip:false}},grid:{{display:false}}}},
+    ys:{{position:'left',beginAtZero:true,grace:'20%',ticks:{{color:'#5e0d18',callback:v=>kk(v)}},grid:{{color:'#edf0f4'}},title:{{display:true,text:'Total semana',color:'#5e0d18'}}}},
+    yd:{{position:'right',beginAtZero:true,grace:'20%',ticks:{{color:'#a3112a',callback:v=>kk(v)}},grid:{{display:false}},title:{{display:true,text:'Cajas del día',color:'#a3112a'}}}}}}}}}});
 }})();
 async function pant(){{const e=document.getElementById('hoja');try{{if(document.fullscreenElement){{await document.exitFullscreen();return}}await e.requestFullscreen()}}catch(x){{}}}}
 async function captura(sel){{const e=document.getElementById('hoja'),t=sel?document.getElementById(sel):e;const st=e.getAttribute('style')||'';window.scrollTo(0,0);

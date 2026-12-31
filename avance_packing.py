@@ -83,7 +83,7 @@ def datos(d, prog=None, estado=None):
     d = d[d["cajas_eq"].fillna(0) != 0]
     txt = d["lote"].astype(str).str.upper().str.strip()
     num = txt.str.extract(r"(\d+)")[0]
-    ensayo = txt.str.contains(r"\d+\s*-\s*\w", regex=True)       # lote 282-XX = ensayo del test block
+    ensayo = txt.str.contains(r"282\s*-\s*\w", regex=True)        # lote 282-XX = ensayo del test block
     d["_fila"] = num.fillna("?").str.zfill(3).where(~ensayo, "Ensayos")
     d["_num"] = pd.to_numeric(num, errors="coerce").where(~ensayo)
     fin = d["fecha"].max()
@@ -295,7 +295,7 @@ def resumen(d, r, archivo_prog=None):
             v["pend"] = len(set(g["_num"].dropna().astype(int)) - hechos)       # lotes del programa aun sin cosecha
     # cajas por variedad segun la variedad de CADA fila del Excel (igual que la tabla dinamica de packing)
     txt0 = d["lote"].astype(str).str.upper()
-    reales = d[~txt0.str.contains(r"\d+\s*-\s*\w", regex=True)]
+    reales = d[~txt0.str.contains(r"282\s*-\s*\w", regex=True)]   # "LOTE 066 - 067" (Autumn Crisp) si cuenta
     por_cod = reales.groupby(reales["variedad"].astype(str).str.strip())["cajas_eq"].sum()
     for v in vari.values():
         if v["cod"] in por_cod.index:

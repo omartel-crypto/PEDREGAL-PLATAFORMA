@@ -165,7 +165,7 @@ def html(r, nombre_prog=""):
     cuerpo = ""
     for f in F:
         bg, tx = VAR_COL.get(f["var"], ("#8a919c", "#fff"))
-        avl = f["total"] / f["proy"] * 100 if f["proy"] else None
+        avl = round(f["total"]) / round(f["proy"]) * 100 if f["proy"] else None   # con cajas enteras, como se muestran
         nombre = "Ensayos (282)" if f["fila"] == "Ensayos" else f"Lote {f['fila']}"
         est = f["est"]
         cuerpo += (f"<tr><td class='lt'>{escape(nombre)}</td>"
@@ -180,7 +180,7 @@ def html(r, nombre_prog=""):
                + "".join(f"<td>{_n(sum(f['sem'][x] for f in F))}</td>" for x in S)
                + "".join(f"<td>{_n(sum(f['dia'][x] for f in F))}</td>" for x in U)
                + f"<td class='tt'>{_n(tot)}</td><td>{_n(sum_p)}</td>"
-               + avance(tot / sum_p * 100 if sum_p else None, True) + "<td></td></tr>")
+               + avance(round(tot) / round(sum_p) * 100 if sum_p else None, True) + "<td></td></tr>")
     leyenda = " · ".join(f"<b>{c}</b> {n}" for c, n in sorted({(f["cod"], f["var"]) for f in F if f["cod"] != "ENS"}))
     nota = ("* semana partida: sus últimos días están en «Últimos 7 días» · " if any("*" in x for x in lab_sem) else "")
     return f"""<!doctype html><html><head><meta charset='utf-8'>
@@ -334,7 +334,7 @@ def resumen(d, r, archivo_prog=None):
 def _av_td(ejec, proy):
     if not proy:
         return "<td class='ab'></td>"
-    p = ejec / proy * 100
+    p = round(ejec) / round(proy) * 100      # con las cajas tal como se muestran (enteras): 80 de 80 = 100%
     ok = p >= 100
     return (f"<td class='ab {'si' if ok else 'no'}'><div class='abw'><div class='bb'><i style='width:{min(100.0, p):.0f}%'></i></div>"
             f"<span>{p:.1f}%{' ✓' if ok else ''}</span></div></td>")

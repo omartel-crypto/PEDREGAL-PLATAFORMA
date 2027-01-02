@@ -160,7 +160,7 @@ def html(r, nombre_prog=""):
             return "<td class='ab'></td>"
         ok = p >= 100                                    # llego o paso la proyeccion: verde suave; si no: rojo suave
         return (f"<td class='ab {'si' if ok else 'no'}'><div class='abw'><div class='bb'><i style='width:{min(100.0, p):.0f}%'></i></div>"
-                f"<span>{p:.0f}%{' ✓' if ok else ''}</span></div></td>")
+                f"<span>{p:.1f}%{' ✓' if ok else ''}</span></div></td>")
 
     cuerpo = ""
     for f in F:
@@ -337,7 +337,7 @@ def _av_td(ejec, proy):
     p = ejec / proy * 100
     ok = p >= 100
     return (f"<td class='ab {'si' if ok else 'no'}'><div class='abw'><div class='bb'><i style='width:{min(100.0, p):.0f}%'></i></div>"
-            f"<span>{p:.0f}%{' ✓' if ok else ''}</span></div></td>")
+            f"<span>{p:.1f}%{' ✓' if ok else ''}</span></div></td>")
 
 
 def _est_td(est):
